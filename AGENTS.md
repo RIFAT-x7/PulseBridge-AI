@@ -1,0 +1,3 @@
+# Working on PulseBridge
+Keep all private audio, participant identifiers, credentials, generated model artifacts, logs and test databases under ignored directories. Operate locally. Never publish or deploy without authorization. Use synthetic identities. The physical board and all patient use are out of scope.
+Each workstream owns its directories. Coordinate API changes before updating a client. A milestone closes after running its tests, recording evidence and committing the scoped changes. Use COMPLETE, PARTIAL, BLOCKED or NOT TESTED with evidence. Separate native tests, firmware builds, simulation and physical validation.
