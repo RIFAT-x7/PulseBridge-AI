@@ -10,7 +10,7 @@ from sklearn.preprocessing import StandardScaler
 import torch
 from torch import nn
 from threadpoolctl import threadpool_limits
-from .acquire import DATA, digest
+from .acquire import DATA, SPLIT_SHA256, digest
 from .features import descriptors
 from .metrics import evaluate
 from .prepare import SEED, validate_disjoint
@@ -120,6 +120,13 @@ def latency(images, model):
 
 def train(task, epochs=12, output=Path(".data/models"), work_root=None):
     base = DATA / "prepared" / task
+    dataset = json.loads((base/"dataset.json").read_text(encoding="utf8"))
+    if task == "lung":
+        required = {"manifest_sha256":base/"manifest.json", "features_sha256":base/"features.npy",
+                    "integrity_sha256":DATA/"icbhi-integrity.json", "split_sha256":DATA/"icbhi/ICBHI_challenge_train_test.txt"}
+        if dataset.get("split_sha256") != SPLIT_SHA256 or any(
+                dataset.get(key) != digest(path) for key,path in required.items()):
+            raise ValueError("Respiratory preparation has changed; verify and prepare the authorized inputs again")
     records = json.loads((base / "manifest.json").read_text(encoding="utf8"))
     validate_disjoint(records)
     images = np.load(base / "features.npy", allow_pickle=False)
@@ -128,7 +135,7 @@ def train(task, epochs=12, output=Path(".data/models"), work_root=None):
     if len(images) != len(y) or images.shape[1:] != (32,48) or not np.isfinite(images).all():
         raise ValueError("Invalid prepared features")
     return fit(task, images, y, split, epochs, output, work_root or DATA / "runs" / task,
-               json.loads((base/"dataset.json").read_text(encoding="utf8")), digest(base/"manifest.json"))
+               dataset, digest(base/"manifest.json"))
 
 
 def fit(task, images, y, split, epochs, output, work, dataset, manifest_hash):

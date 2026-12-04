@@ -1,3 +1,4 @@
+import json
 import zipfile
 import numpy as np
 import pytest
@@ -11,6 +12,59 @@ from ml.metrics import evaluate
 from ml.prepare import Groups, cardiac_splits, prepare_lung, read_cycles, site_label, validate_disjoint
 from ml.runtime import CLASSES, load_artifact, probabilities
 from ml.train import fit
+
+
+def test_official_overlap_keeps_test_and_excludes_training_visits():
+    from ml.prepare import separate_official_overlap
+    rows=[dict(recording=str(i),patient=p,group=p,split=s) for i,(p,s) in enumerate([
+        ("a","train"),("a","test"),("b","train"),("c","test")])]
+    kept,excluded=separate_official_overlap(rows)
+    assert [r["recording"] for r in kept]==["1","2","3"]
+    assert [r["recording"] for r in excluded]==["0"]
+    validate_disjoint(kept)
+
+
+def test_local_lung_import_preserves_archive_and_split_provenance(tmp_path,monkeypatch):
+    from ml import acquire
+    monkeypatch.setattr(acquire,"DATA",tmp_path)
+    folder=tmp_path/"downloads"
+    folder.mkdir()
+    with zipfile.ZipFile(folder/"icbhi.zip","w") as z:
+        z.writestr("fixture/readme.txt","synthetic provenance test")
+    raw=tmp_path/"icbhi"
+    raw.mkdir()
+    split=raw/"ICBHI_challenge_train_test.txt"
+    split.write_text("synthetic train")
+    monkeypatch.setattr(acquire,"SPLIT_SHA256",digest(split))
+    with pytest.raises(ValueError,match="archive-origin"):
+        acquire.acquire("lung")
+    with pytest.raises(ValueError,match="size differs"):
+        acquire.acquire("lung","https://doi.org/"+acquire.DATAVERSE_DOI)
+    assert not (folder/"icbhi-origin.json").exists()
+    monkeypatch.setattr(acquire,"DATAVERSE_SIZE",(folder/"icbhi.zip").stat().st_size)
+    with pytest.raises(ValueError,match="checksum differs"):
+        acquire.acquire("lung","https://doi.org/"+acquire.DATAVERSE_DOI)
+    acquire.acquire("lung","authorized offline fixture","separate fixture split")
+    acquire.acquire("lung")
+    record=json.loads((tmp_path/"icbhi-integrity.json").read_text())
+    assert record["source"]=="authorized offline fixture"
+    assert record["split_source"]=="separate fixture split"
+    assert record["split_sha256"]==digest(split)
+    with zipfile.ZipFile(folder/"icbhi.zip","a") as z:
+        z.writestr(split.name,"unexpected replacement")
+    with pytest.raises(ValueError,match="Archive split disagrees"):
+        acquire.acquire("lung","authorized offline fixture")
+    assert split.read_text()=="synthetic train"
+
+
+def test_real_lung_training_requires_intact_preparation(tmp_path,monkeypatch):
+    from ml import train
+    monkeypatch.setattr(train,"DATA",tmp_path)
+    work=tmp_path/"prepared/lung"
+    work.mkdir(parents=True)
+    (work/"dataset.json").write_text("{}")
+    with pytest.raises(ValueError,match="preparation has changed"):
+        train.train("lung")
 
 
 def test_official_site_semantics():
@@ -93,6 +147,10 @@ def test_training_export_and_reviewer_inference(tmp_path):
     result = predict_cycle(s, 4000, tmp_path/"models")
     assert result["status"] in ("available","abstained")
     assert result["scope"] == "annotated_cycle"
+    out_of_band = 0.2 * np.sin(2*np.pi*3500*np.arange(16000) / 16000)
+    noisy = predict_cycle(out_of_band, 16000, tmp_path/"models")
+    assert noisy["reason"] == "poor_quality"
+    assert "noise" in noisy["quality_flags"]
     assert predict_cycle(np.zeros_like(s), 4000, tmp_path/"models")["status"] == "abstained"
     meta, model = load_artifact(tmp_path/"models/lung", "lung")
     scores = probabilities(np.stack(x[:1]), model)

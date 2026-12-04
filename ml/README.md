@@ -21,7 +21,7 @@ On Linux use the virtual environment's `bin/python`. Install the corresponding p
 
 - **Heart site.** One recording is a supervised example only when the patient has an Absent annotation, or the recording's site is explicitly among the person's recorded murmur locations. Other recordings from Present and Unknown encounters have no site-level supervision. The returned Absent or Present label refers only to site-level acoustic evidence.
 - **Heart encounter.** A separate exploratory model learns three encounter labels, including the original Unknown annotation. Each recording averages power images from successive two-second intervals, weighted by their frame counts. Every recording with a valid feature image then contributes equally to its encounter image. A grouped benchmark uses the original annotation per visit, including repeat visits. The browser's single recording uses the site model.
-- **Lung.** Each four-way label describes one annotated respiratory cycle. A whole-session call returns `annotated_cycle_required` when trained lung weights are installed. `predict_cycle` accepts an externally delimited cycle. The release has no automatic cycle detector.
+- **Lung.** Each four-way label describes one annotated respiratory cycle. A whole-session call returns `annotated_cycle_required` when trained lung weights are installed. Assigned reviewers can mark a cycle against the original recording. Follow the provenance-aware import and overlap exclusions in [the dataset guide](DATASETS.md).
 
 ### Fitting and selection
 

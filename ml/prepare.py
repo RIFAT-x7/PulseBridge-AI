@@ -6,7 +6,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 import numpy as np
 from sklearn.model_selection import StratifiedGroupKFold, GroupShuffleSplit
-from .acquire import DATA, digest, verify_circor
+from .acquire import DATA, SPLIT_SHA256, digest, verify_circor
 from .features import load, image_for
 from .runtime import CLASSES
 
@@ -110,7 +110,7 @@ def read_cycles(path, duration):
             continue
         start, end, crackles, wheezes = line.split()
         start, end = float(start), float(end)
-        if not (0 <= start < end <= duration + 0.02 and start >= previous_end - 0.02
+        if not (0 <= start < min(end,duration) and end <= duration + 0.02 and start >= previous_end - 0.02
                 and crackles in ("0", "1") and wheezes in ("0", "1")):
             raise ValueError("Invalid cycle annotation")
         previous_end = end
@@ -120,9 +120,19 @@ def read_cycles(path, duration):
     return rows
 
 
+def separate_official_overlap(rows):
+    """Keep every official test recording; exclude development visits by test patients."""
+    test_patients = {r["patient"] for r in rows if r["split"]=="test"}
+    excluded = [dict(r,reason="official training recording belongs to a held-out patient")
+                for r in rows if r["split"]=="train" and r["patient"] in test_patients]
+    retained = [r for r in rows if r["split"]=="test" or r["patient"] not in test_patients]
+    return retained, excluded
+
+
 def prepare_lung(root, inventory):
     assignments = {}
-    for line in (root / "ICBHI_challenge_train_test.txt").read_text(encoding="utf-8-sig").splitlines():
+    split_path = root / "ICBHI_challenge_train_test.txt"
+    for line in split_path.read_text(encoding="utf-8-sig").splitlines():
         if not line.strip():
             continue
         recording, part = line.split()
@@ -140,6 +150,12 @@ def prepare_lung(root, inventory):
         groups.join(patient, hashes.setdefault(h, patient))
     rows = [dict(recording=p.stem, patient=p.stem.split("_")[0], group=groups.find(p.stem.split("_")[0]),
                  split=assignments[p.stem]) for p in paths]
+    excluded = []
+    official = digest(split_path) == SPLIT_SHA256
+    if official:
+        rows, excluded = separate_official_overlap(rows)
+        if len(excluded)!=13 or len({r["patient"] for r in excluded})!=2:
+            raise ValueError("Organizer overlap counts differ from the audited partition")
     validate_disjoint(rows)
     train = [r for r in rows if r["split"] == "train"]
     _, val = next(GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=SEED).split(
@@ -147,10 +163,16 @@ def prepare_lung(root, inventory):
     for i in val:
         train[i]["split"] = "validation"
     examples = defaultdict(list)
-    excluded = []
-    for path, record in zip(paths, rows):
+    by_recording = {r["recording"]:r for r in rows}
+    source_labels = Counter()
+    for path in paths:
         samples, rate = load(path)
-        for start, end, label in read_cycles(path.with_suffix(".txt"), len(samples) / rate):
+        cycles = read_cycles(path.with_suffix(".txt"), len(samples) / rate)
+        source_labels.update(label for _, _, label in cycles)
+        record = by_recording.get(path.stem)
+        if record is None:
+            continue
+        for start, end, label in cycles:
             base = dict(**record, start=start, end=end, label=label)
             try:
                 image = image_for("lung", samples[round(start*rate):round(end*rate)], rate)
@@ -158,6 +180,8 @@ def prepare_lung(root, inventory):
                 excluded.append(dict(**base, reason=str(err)))
                 continue
             examples["lung"].append((base, image))
+    if official and source_labels != {"Neither":3642,"Crackles":1864,"Wheezes":886,"Both":506}:
+        raise ValueError("Cycle annotation counts differ from the organizer inventory")
     return examples, excluded
 
 
@@ -169,6 +193,8 @@ def prepare(mode):
         inventory = verify_circor(root, DATA / "downloads/circor-SHA256SUMS.txt")
         examples, excluded = prepare_heart(root, inventory)
     else:
+        if provenance.get("split_sha256") != SPLIT_SHA256 or digest(root/"ICBHI_challenge_train_test.txt") != SPLIT_SHA256:
+            raise ValueError("Verify the organizer split before respiratory preparation")
         inventory = provenance["files"]
         actual = {p.relative_to(root).as_posix(): digest(p) for p in root.rglob("*") if p.is_file()}
         if inventory != actual:
@@ -188,8 +214,12 @@ def prepare(mode):
                  for part in ("train", "validation", "test")}
         np.save(work / "features.npy", np.stack(images), allow_pickle=False)
         (work / "manifest.json").write_text(json.dumps(records), encoding="utf8")
-        (work / "dataset.json").write_text(json.dumps(dict(task=task, seed=SEED, source=provenance["source"],
-            archive_sha256=provenance["archive_sha256"], splits=stats), indent=2), encoding="utf8")
+        dataset = dict(task=task, seed=SEED, source=provenance["source"],
+                       archive_sha256=provenance["archive_sha256"], splits=stats)
+        if task == "lung":
+            dataset.update(split_sha256=SPLIT_SHA256, manifest_sha256=digest(work/"manifest.json"),
+                           features_sha256=digest(work/"features.npy"), integrity_sha256=digest(DATA/"icbhi-integrity.json"))
+        (work / "dataset.json").write_text(json.dumps(dataset, indent=2), encoding="utf8")
         print(task, stats)
     (DATA / (name + "-exclusions.json")).write_text(json.dumps(excluded), encoding="utf8")
 

@@ -1,6 +1,7 @@
 """Call after session DSP quality acceptance. Returns reviewer-only research evidence."""
 from pathlib import Path
 import numpy as np
+from dsp.audio import RATE, analyze, resample
 from .features import image_for
 from .runtime import load_artifact, probabilities
 
@@ -20,6 +21,15 @@ def _predict(mode, samples, sample_rate, model_dir, cycle):
         if (pcm.ndim != 1 or not pcm.size or np.mean(np.abs(pcm) >= 0.999) > 0.01
                 or np.std(pcm) < 0.0001 or not isinstance(sample_rate, (int, np.integer))):
             raise ValueError("Incompatible audio")
+        if cycle:
+            if not 4000 <= sample_rate <= 192000 or len(pcm) > 60 * sample_rate:
+                raise ValueError("Unsupported cycle duration or sampling rate")
+            quality_pcm = pcm if sample_rate == RATE else resample(pcm, int(sample_rate))
+            assessment, _ = analyze(quality_pcm, "lung")
+            quality = assessment["quality"]
+            if not quality["usable"]:
+                return {"status": "abstained", "scope": scope, "reason": "poor_quality",
+                        "quality_flags": quality["flags"]}
         image = image_for(mode, pcm, sample_rate)
     except (TypeError, ValueError, FloatingPointError, OverflowError):
         return {"status": "abstained", "scope": scope, "reason": "incompatible_signal"}
