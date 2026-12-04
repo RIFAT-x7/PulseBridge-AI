@@ -1,0 +1,23 @@
+{
+  "train_recordings": 1737,
+  "train_20_600_hz_power_quantiles_p10_p50_p90": [
+    0.5404010891914368,
+    0.8200120329856873,
+    0.9313835978507996
+  ],
+  "test_site_recordings": 571,
+  "status_counts": {
+    "shorter_than_twenty_seconds": 192,
+    "available": 318,
+    "abstained": 52,
+    "quality_abstained": 9
+  },
+  "accepted_truth_counts": {
+    "Present": 72,
+    "Absent": 246
+  },
+  "accepted_accuracy": 0.8616352201257862,
+  "model_call_including_preprocessing_samples": 370,
+  "median_ms": 12.1989,
+  "p95_ms": 17.739105000000002
+}

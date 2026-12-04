@@ -1,0 +1,309 @@
+{
+  "task": "heart",
+  "seed": 20261204,
+  "dataset": {
+    "task": "heart",
+    "seed": 20261204,
+    "source": "https://physionet.org/content/circor-heart-sound/get-zip/1.0.3/",
+    "archive_sha256": "8c8126c36f3b566b898a4d16f78e2370790fe2eec85a0ac30f7cb2109b23616d",
+    "splits": {
+      "train": {
+        "examples": {
+          "Absent": 1427,
+          "Present": 310
+        },
+        "unique_patients": 494
+      },
+      "validation": {
+        "examples": {
+          "Absent": 503,
+          "Present": 79
+        },
+        "unique_patients": 162
+      },
+      "test": {
+        "examples": {
+          "Present": 110,
+          "Absent": 461
+        },
+        "unique_patients": 160
+      }
+    }
+  },
+  "manifest_sha256": "be4f86ece1f78f17ac0beb0a0eee77527154f546c97487e39f4555f6db135a10",
+  "selected": "cnn",
+  "model_sha256": "b38589cefe9b6bf61baa96725514672ae323eb9d5a941234176d1fb3ef2d980a",
+  "criterion": "Highest validation macro F1; smaller serialized weights break ties",
+  "torch_version": "2.8.0+cpu",
+  "cuda_build": null,
+  "candidates": {
+    "logistic": {
+      "serialized_weight_bytes": 1640,
+      "parameters": 386,
+      "score_from_precomputed_image_cpu": {
+        "samples": 32,
+        "median_ms": 0.07150000000000001,
+        "p95_ms": 0.08531
+      }
+    },
+    "cnn": {
+      "serialized_weight_bytes": 6404,
+      "parameters": 1294,
+      "score_from_precomputed_image_cpu": {
+        "samples": 32,
+        "median_ms": 0.74785,
+        "p95_ms": 0.86466
+      }
+    }
+  },
+  "validation": {
+    "logistic": {
+      "examples": 582,
+      "accuracy": 0.7663230240549829,
+      "balanced_accuracy": 0.7154289453154491,
+      "macro_f1": 0.6408515890157359,
+      "classes": [
+        "Absent",
+        "Present"
+      ],
+      "confusion_actual_rows": [
+        [
+          395,
+          108
+        ],
+        [
+          28,
+          51
+        ]
+      ],
+      "multiclass_brier": 0.34765824786492117,
+      "ece_10bins": 0.06713591039795237,
+      "reliability_bins": [
+        {
+          "bin": 5,
+          "count": 143,
+          "mean_score": 0.5481946468353271,
+          "empirical_accuracy": 0.6153846153846154
+        },
+        {
+          "bin": 6,
+          "count": 141,
+          "mean_score": 0.6478205323219299,
+          "empirical_accuracy": 0.75177304964539
+        },
+        {
+          "bin": 7,
+          "count": 143,
+          "mean_score": 0.744342565536499,
+          "empirical_accuracy": 0.8041958041958042
+        },
+        {
+          "bin": 8,
+          "count": 103,
+          "mean_score": 0.8490524888038635,
+          "empirical_accuracy": 0.883495145631068
+        },
+        {
+          "bin": 9,
+          "count": 52,
+          "mean_score": 0.9365581274032593,
+          "empirical_accuracy": 0.8846153846153846
+        }
+      ],
+      "threshold": 0.6,
+      "accepted": 439,
+      "accepted_accuracy": 0.8154897494305239,
+      "per_class": {
+        "Absent": {
+          "support": 503,
+          "precision": 0.933806146572104,
+          "recall_sensitivity": 0.7852882703777336,
+          "specificity": 0.6455696202531646
+        },
+        "Present": {
+          "support": 79,
+          "precision": 0.32075471698113206,
+          "recall_sensitivity": 0.6455696202531646,
+          "specificity": 0.7852882703777336
+        }
+      }
+    },
+    "cnn": {
+      "examples": 582,
+      "accuracy": 0.8109965635738832,
+      "balanced_accuracy": 0.7359387975941818,
+      "macro_f1": 0.6804432464809823,
+      "classes": [
+        "Absent",
+        "Present"
+      ],
+      "confusion_actual_rows": [
+        [
+          422,
+          81
+        ],
+        [
+          29,
+          50
+        ]
+      ],
+      "multiclass_brier": 0.3312278796139439,
+      "ece_10bins": 0.131841315436609,
+      "reliability_bins": [
+        {
+          "bin": 5,
+          "count": 141,
+          "mean_score": 0.551001787185669,
+          "empirical_accuracy": 0.6666666666666666
+        },
+        {
+          "bin": 6,
+          "count": 184,
+          "mean_score": 0.6572436690330505,
+          "empirical_accuracy": 0.8369565217391305
+        },
+        {
+          "bin": 7,
+          "count": 185,
+          "mean_score": 0.744359016418457,
+          "empirical_accuracy": 0.8486486486486486
+        },
+        {
+          "bin": 8,
+          "count": 60,
+          "mean_score": 0.8368169665336609,
+          "empirical_accuracy": 0.95
+        },
+        {
+          "bin": 9,
+          "count": 12,
+          "mean_score": 0.9392640590667725,
+          "empirical_accuracy": 0.8333333333333334
+        }
+      ],
+      "threshold": 0.6,
+      "accepted": 441,
+      "accepted_accuracy": 0.8571428571428571,
+      "per_class": {
+        "Absent": {
+          "support": 503,
+          "precision": 0.9356984478935698,
+          "recall_sensitivity": 0.8389662027833003,
+          "specificity": 0.6329113924050633
+        },
+        "Present": {
+          "support": 79,
+          "precision": 0.3816793893129771,
+          "recall_sensitivity": 0.6329113924050633,
+          "specificity": 0.8389662027833003
+        }
+      }
+    }
+  },
+  "heldout": {
+    "examples": 571,
+    "accuracy": 0.7810858143607706,
+    "balanced_accuracy": 0.7121475054229935,
+    "macro_f1": 0.6861878695948471,
+    "classes": [
+      "Absent",
+      "Present"
+    ],
+    "confusion_actual_rows": [
+      [
+        380,
+        81
+      ],
+      [
+        44,
+        66
+      ]
+    ],
+    "multiclass_brier": 0.33087992680848843,
+    "ece_10bins": 0.08799069023800396,
+    "reliability_bins": [
+      {
+        "bin": 5,
+        "count": 113,
+        "mean_score": 0.5547982454299927,
+        "empirical_accuracy": 0.5752212389380531
+      },
+      {
+        "bin": 6,
+        "count": 176,
+        "mean_score": 0.6543679237365723,
+        "empirical_accuracy": 0.7443181818181818
+      },
+      {
+        "bin": 7,
+        "count": 208,
+        "mean_score": 0.7463999390602112,
+        "empirical_accuracy": 0.8798076923076923
+      },
+      {
+        "bin": 8,
+        "count": 61,
+        "mean_score": 0.8357037305831909,
+        "empirical_accuracy": 0.9016393442622951
+      },
+      {
+        "bin": 9,
+        "count": 13,
+        "mean_score": 0.9486734867095947,
+        "empirical_accuracy": 0.9230769230769231
+      }
+    ],
+    "threshold": 0.6,
+    "accepted": 458,
+    "accepted_accuracy": 0.8318777292576419,
+    "per_class": {
+      "Absent": {
+        "support": 461,
+        "precision": 0.8962264150943396,
+        "recall_sensitivity": 0.824295010845987,
+        "specificity": 0.6
+      },
+      "Present": {
+        "support": 110,
+        "precision": 0.4489795918367347,
+        "recall_sensitivity": 0.6,
+        "specificity": 0.824295010845987
+      }
+    }
+  },
+  "training": {
+    "device": "cpu",
+    "batch_size": 32,
+    "epochs": [
+      {
+        "epoch": 1,
+        "validation_macro_f1": 0.5566524978289684
+      },
+      {
+        "epoch": 2,
+        "validation_macro_f1": 0.6252088554720134
+      },
+      {
+        "epoch": 3,
+        "validation_macro_f1": 0.6804432464809823
+      },
+      {
+        "epoch": 4,
+        "validation_macro_f1": 0.6370277975766215
+      },
+      {
+        "epoch": 5,
+        "validation_macro_f1": 0.6773163101808286
+      },
+      {
+        "epoch": 6,
+        "validation_macro_f1": 0.660229316021764
+      },
+      {
+        "epoch": 7,
+        "validation_macro_f1": 0.6620873979741174
+      }
+    ],
+    "best_epoch": 3
+  }
+}
