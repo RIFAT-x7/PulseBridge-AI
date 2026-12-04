@@ -3,6 +3,7 @@ import errno
 import json
 import math
 import secrets
+import struct
 import time
 import uuid
 
@@ -95,6 +96,14 @@ def presentation(c, user, row, detailed=True):
     for review in result["reviews"]:
         review["repeat"] = bool(review["repeat"])
     result["audit"] = many(c,"SELECT event,created_at FROM audit WHERE exam_id=? ORDER BY id",(eid,)) if detailed and user["role"]=="reviewer" else []
+    if detailed and user["role"]=="reviewer" and row["mode"]=="lung":
+        result["cycles"] = [json.loads(r["result"]) for r in
+                            many(c,"SELECT result FROM respiratory_cycles WHERE exam_id=? ORDER BY id",(eid,))]
+    if detailed and user["role"]=="reviewer" and row["source"] in {"hardware","wokwi"}:
+        trace = one(c,"SELECT samples FROM infrared_traces WHERE recording_id=?",(row["recording_id"],))
+        if trace:
+            samples = [n for n, in struct.iter_unpack("<I",trace["samples"])]
+            result["infrared"] = dict(samples=samples,sample_count=len(samples),nominal_hz=100,source=row["source"])
     return result
 
 

@@ -10,6 +10,8 @@ Migrations in `backend/schema` run in numeric order within a transaction. SQLite
 |recordings|One UUID and digest per examination, byte count, optional explicitly simulated PPG estimate|
 |jobs, captures|Durable analysis and virtual-device tasks, retry counts and recovery state|
 |analyses|Quality flags, signal previews, optional experimental pulse and inference|
+|respiratory_cycles|Reviewer-marked frame interval, quality, versioned inference result and creation time. Repeated requests for the same interval and model share one row.|
+|infrared_traces|Optional captured counts as little-endian bytes and a SHA-256 bound to the accepted recording. SQLite transactions and backups include the trace.|
 |reviews, audit|Feedback, repeat requests and ordered events with server UTC timestamps|
 
 Original and processed WAVs live under the private data directory. Filenames derive from server-validated UUIDs and a fixed choice of media variant. The service checks ownership or assignment before delivering media or audit records. All receiver state changes for an upload share one write transaction. A retry after a filesystem write and before DB commit may replace an unreferenced file with validated data. A retry after DB commit returns the original acknowledgment for matching bytes. Only accepted recordings enter analysis.

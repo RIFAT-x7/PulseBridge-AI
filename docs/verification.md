@@ -1,4 +1,23 @@
-# Verification record · December 4, 2026
+# Verification record
+
+## December 5, 2026 continuation
+
+|Area|State|Fresh local evidence|
+|---|---|---|
+|API, DSP, virtual device and storage|COMPLETE|38 pytest cases passed, including real cardiac replay, recovery, backup/restore, protected cycle annotations and optional infrared upload. A 20-second timed synthetic capture took 20.05 seconds, exposed a partial before finalization and yielded 320,000 frames with matching SHA-256.|
+|Historical store upgrade|COMPLETE|An isolated SQLite backup of the schema-4 clean rehearsal migrated to schema 6 twice. Counts for 2 users, 2 examinations, 2 recordings, 2 analyses and 1 review were preserved. The foreign-key check returned no violations.|
+|Cardiac data and models|COMPLETE for saved artifacts|The official CirCor inventory rehashed 10,434 files. Both candidate formats loaded for both tasks. Each six-tensor CNN checkpoint matched its saved CNN export. The two installed winners reproduced all stored held-out metrics (571 site recordings and 192 encounters). The frozen field-audit report matched its tracked aggregate. Field timing was not remeasured.|
+|ML pipeline|COMPLETE for available inputs|17 fixture tests passed. A historical 16-case recovery XML had one missing-import failure. Its provenance test passed in the current run, including wrong archive length, wrong MD5 and conflicting bundled split. Synthetic lung fitting used private test output only.|
+|Web client|COMPLETE for automated scope|TypeScript, Vite production build, 11 component tests and 2 headless Edge journeys passed. The mobile offline/reconnect journey also checked patient visibility, reviewer cycle input validation, save and reload.|
+|Native firmware, board builds and CAD|COMPLETE for these checks|39 native checks passed. Hardware and simulation targets linked separately and the merged image was generated. All three earlier firmware fingerprints matched before changes. The 3 tracked CAD meshes passed binary length, triangle-area and edge-incidence checks. [New build fingerprints](../firmware/VERIFICATION.md)|
+|ICBHI split|COMPLETE for split text|920 unique names, 126 people, 2 overlapping patients. Excluding their 13 development recordings preserves 381 test recordings. The actual waveform digests and cycle annotations await the archive. [Provenance](../ml/DATASETS.md)|
+|Real respiratory model|BLOCKED|Owner obtaining the full Harvard V1 ZIP. No real respiratory metrics or installed lung weights.|
+|Interactive simulation, bench and human acceptance|NOT TESTED|Wokwi remains pending. No physical instrumentation, human translation/accessibility acceptance, clinical validation or hosted CI execution.|
+
+The combined suite ran in an isolated loopback demo. The Windows sandbox blocked asyncio socket-pair initialization and compiler subprocesses. The approved local runs used the existing environments and toolchain. All four project Python environments passed `pip check`. Ignored evidence logs are `.runtime/verify-dec05-final.log` and `.runtime/firmware-dec05-final.log`.
+
+## December 4, 2026 release evidence
+
 |Area|Status|Executed result|
 |---|---|---|
 |API, DSP, device, storage and operations|COMPLETE|35 pytest cases passed in the combined local run. These cover real HTTP, lost ACK, timeout, device heartbeat, corrupt files, concurrent requests, simulated disk exhaustion and restore to a fresh directory. A Windows restore path-length defect was corrected using short temporary names. An extended live test also verified client cancellation mid-upload and a later successful retry. The dependency warning concerns the TestClient HTTP transport.|

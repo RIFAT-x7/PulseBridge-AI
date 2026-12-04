@@ -1162,3 +1162,15 @@ audio {
     animation: none;
   }
 }
+.cycles {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+.cycles > p {margin: 7px 0 12px; color: var(--muted); font-size: .85rem}
+.cycles form {display: grid; gap: 12px; justify-items: start}
+.cycle-times {width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px}
+.cycle-times .link {text-align: start; font-size: .76rem}
+.cycle-result > strong {color: var(--ink)}
+.ir-trace { margin: 1rem 0; }
+.ir-trace svg { width: 100%; display: block; }

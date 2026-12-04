@@ -48,6 +48,13 @@ const show = (reviewer: boolean, session: Exam = exam, t: Txt = en) =>
     />,
   )
 describe('research workspace', () => {
+  it('shows optical counts only to the reviewer and identifies simulated traces', () => {
+    const optical: Exam = {...exam, infrared:{samples:[4,7,4],sample_count:3,nominal_hz:100,source:'wokwi'}}
+    expect(show(true,optical)).toContain('Simulated infrared trace')
+    expect(show(true,optical)).toContain('4–7')
+    expect(show(false,optical)).not.toContain('infrared trace')
+    expect(show(true,{...optical,infrared:{...optical.infrared!,source:'hardware'}},bn)).toContain('ডিভাইসের ইনফ্রারেড সংকেত')
+  })
   it('shows authenticated device connection states in English and Bangla', () => {
     const states = ['local', 'recent', 'offline', 'revoked'] as const
     const devices: Device[] = states.map((connection, i) => ({

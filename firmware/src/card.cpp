@@ -17,6 +17,7 @@ String newId() {
     return value;
 }
 String path(const Recording &r) { return "/queue/" + r.exam + "_" + r.id; }
+const char *extension(const Recording &r) { return r.infrared ? ".ir" : ".wav"; }
 class Hash {
     mbedtls_sha256_context ctx;
 public:
@@ -61,7 +62,7 @@ public:
 
     bool capture(const Assignment &exam, AudioSource &audio, PulseSource &pulse) override {
         if (!exam.valid() || hasExam(exam.id)) return false;
-        Recording record{exam.id, newId(), ""};
+        Recording record{exam.id, newId(), "", false};
         String base = path(record);
         if (SD.exists(base + ".part") || !audio.start(exam)) { fault("audio_start"); return false; }
         File raw = SD.open(base + ".part", FILE_WRITE);
@@ -71,6 +72,8 @@ public:
         uint8_t header[44]; pb::waveHeader(header, exam.seconds);
         bool ok = raw && raw.write(header, sizeof(header)) == sizeof(header);
         Hash hash; hash.feed(header, sizeof(header));
+        Hash irHash;
+        size_t irBytes = 0;
         int16_t pcm[pb::chunk];
         uint32_t ir[8];
         uint32_t remaining = exam.seconds * pb::rate;
@@ -82,14 +85,21 @@ public:
             remaining -= count;
             if (ppg) {
                 size_t n = pulse.readAvailable(ir, 8) * sizeof(uint32_t);
-                if (n && ppg.write(reinterpret_cast<uint8_t *>(ir), n) != n) {
-                    fault("pulse_storage"); ppg.close();
+                if (n) {
+                    const auto *bytes = reinterpret_cast<const uint8_t *>(ir);
+                    if (ppg.write(bytes, n) == n) {
+                        irHash.feed(bytes, n);
+                        irBytes += n;
+                    } else {
+                        fault("pulse_storage"); ppg.close();
+                    }
                 }
             }
             esp_task_wdt_reset(); delay(1);
         }
         audio.stop();
         pulse.stop();
+        bool irReady = ppg && irBytes > 0;
         if (ppg) ppg.close();
         raw.flush(); raw.close();
         if (!ok) { fault("capture_incomplete"); return false; }
@@ -99,38 +109,46 @@ public:
         if (!side || side.print(record.digest) != 64) return false;
         side.flush(); side.close();
         if (!SD.rename((base + ".part").c_str(), (base + ".wav").c_str())) return false;
-        if (SD.exists(base + ".irpart")) SD.rename((base + ".irpart").c_str(), (base + ".ir").c_str());
+        if (irReady) {
+            File side = SD.open(base + ".irsha", FILE_WRITE);
+            bool saved = side && side.print(irHash.finish()) == 64;
+            side.close();
+            if (!saved || !SD.rename((base + ".irpart").c_str(), (base + ".ir").c_str()))
+                fault("pulse_finalize");
+        }
         return true;
     }
 
-    bool next(Recording &r) override {
+    bool nextPayload(Recording &r, bool infrared) {
         File dir = SD.open("/queue");
         if (!dir) { fault("queue_unreadable"); return false; }
         for (File f = dir.openNextFile(); f; f = dir.openNextFile()) {
             String n = f.name();
-            if (n.length() != 77 || n.charAt(36) != '_' || !n.endsWith(".wav")) continue;
-            Recording candidate{n.substring(0, 36), n.substring(37, 73), ""};
-            if (!pb::validId(candidate.exam.c_str()) || !pb::validId(candidate.id.c_str())) continue;
+            if (!pb::queuedFileName(n.c_str(), infrared)) continue;
+            Recording candidate{n.substring(0, 36), n.substring(37, 73), "", infrared};
             String base = path(candidate);
-            File side = SD.open(base + ".sha");
+            // Old firmware stored local-only traces without a capture-time digest.
+            if (infrared && (!SD.exists(base + ".done") || !SD.exists(base + ".irsha"))) continue;
+            File side = SD.open(base + (infrared ? ".irsha" : ".sha"));
             if (side && side.size() == 64) candidate.digest = side.readString();
             bool valid = pb::validDigest(candidate.digest.c_str()) && fileDigest(f) == candidate.digest;
             f.close();
             if (valid) { r = candidate; return true; }
             fault("stored_digest_mismatch");
-            SD.rename((base + ".wav").c_str(), (base + ".held").c_str());
+            hold(candidate);
         }
         return false;
     }
-    File audio(const Recording &r) override { return SD.open(path(r) + ".wav"); }
+    bool next(Recording &r) override { return nextPayload(r, false) || nextPayload(r, true); }
+    File payload(const Recording &r) override { return SD.open(path(r) + extension(r)); }
     bool acknowledge(const Recording &r) override {
         String base = path(r);
         // The .done file retains the ACKed WAV for local reconciliation and blocks repeat capture.
-        return SD.rename((base + ".wav").c_str(), (base + ".done").c_str());
+        return SD.rename((base + extension(r)).c_str(), (base + (r.infrared ? ".irdone" : ".done")).c_str());
     }
     bool hold(const Recording &r) override {
         String base = path(r);
-        return SD.rename((base + ".wav").c_str(), (base + ".held").c_str());
+        return SD.rename((base + extension(r)).c_str(), (base + (r.infrared ? ".irheld" : ".held")).c_str());
     }
 };
 }

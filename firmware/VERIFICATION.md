@@ -1,5 +1,19 @@
 # Firmware verification
 
+## December 5 optical transport checkpoint
+
+The previous simulation, hardware and merged-image hashes reproduced before rebuilding. The new build passed 39 native checks, including eight checks for identifying queued infrared and audio files and excluding unfinished or acknowledged traces. Both ESP32-S3 images linked with the installed toolchain. The API fixture verified device/recording binding, little-endian counts, matching digests, idempotent acknowledgments, size/range checks, conflicting data, revocation and assigned-reviewer visibility. The browser component rendered the synthetic and device trace labels.
+
+|Build output|Flash / static RAM in bytes|SHA-256|
+|---|---|---|
+|Simulation application|957,957 / 46,204|`b50d1a2b5ff9cd1085a93c7b0d31d18c718a70410fc7e44526f37b12ec41111b`|
+|Hardware application|996,217 / 47,892|`897646d7b7f84f91c1990533560664f765d970576776e779afedae73d4a96c47`|
+|Merged simulation image|Bootloader, partitions, initializer and application|`ff702d1e4a519498dacb40526506ec2714aeb2c9fd63cf52cad84ffd90030efd`|
+
+**COMPLETE** for local native checks, compilation and synthetic API transport. **NOT TESTED** for interactive Wokwi, the physical board, optical timing and real Wi-Fi/TLS transfer.
+
+## December 4 release evidence
+
 Verified on the Windows development machine on December 4, 2026. All inputs were synthetic.
 
 |Deliverable|Status|Evidence|

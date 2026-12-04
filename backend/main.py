@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import struct
 import time
 import uuid
 from typing import Literal
@@ -24,11 +25,13 @@ from backend.lock import exclusive
 from backend.service import (CONSENT_VERSION, COOKIE, accept, device_identity, exam_for,
                              fail, identity, login, presentation)
 from backend.store import ROOT, Store, audit, digest, many, one, uid, utc
-from dsp.audio import MAX_WAV
+from dsp.audio import MAX_WAV, RATE, analyze, read_pcm
+from ml.inference import predict_cycle
 
 WAV_BODY = {"required":True,"content":{"audio/wav":{"schema":{"type":"string","format":"binary"}}}}
 CHECKSUM_HEADER = {"name":"X-Content-SHA256","in":"header","required":True,
                    "schema":{"type":"string","pattern":"^[A-Fa-f0-9]{64}$"}}
+IR_BODY = {"required":True,"content":{"application/octet-stream":{"schema":{"type":"string","format":"binary"}}}}
 
 
 def create_app(root=None, base=None, *, demo=False, background=True):
@@ -283,6 +286,42 @@ def create_app(root=None, base=None, *, demo=False, background=True):
         worker.wake.set()
         return ack
 
+    def infrared_recording(c, request, eid, rid):
+        device = device_identity(c,request)
+        row = one(c,"""SELECT e.duration FROM recordings r JOIN exams e ON r.exam_id=e.id
+                       WHERE r.id=? AND e.id=? AND e.device_id=? AND e.patient_id=?""",
+                  (str(rid),str(eid),device["id"],device["owner"]))
+        if not row or device["source"] not in {"hardware","wokwi"}:
+            fail(404,"No matching optical recording")
+        return device, row["duration"]
+
+    @app.put(p+"/exams/{eid}/recordings/{rid}/infrared",
+             openapi_extra={"requestBody":IR_BODY,"parameters":[CHECKSUM_HEADER]})
+    async def infrared(eid:uuid.UUID,rid:uuid.UUID,request:Request):
+        with store.transaction() as c:
+            _, duration = infrared_recording(c,request,eid,rid)
+        if request.headers.get("content-type","").split(";")[0].strip().lower() != "application/octet-stream":
+            fail(415,"Expected application/octet-stream")
+        data = bytearray()
+        async for chunk in request.stream():
+            if len(data)+len(chunk) > 4*100*(duration+1):
+                fail(413,"Infrared trace exceeds duration limit")
+            data.extend(chunk)
+        if not data or len(data)%4 or any(n > 0x3ffff for n, in struct.iter_unpack("<I",data)):
+            fail(422,"Expected a sequence of 18-bit infrared counts")
+        actual = hashlib.sha256(data).hexdigest()
+        if request.headers.get("x-content-sha256","").lower() != actual:
+            fail(422,"Infrared checksum mismatch")
+        with store.transaction(True) as c:
+            device, _ = infrared_recording(c,request,eid,rid)
+            previous = one(c,"SELECT sha256 FROM infrared_traces WHERE recording_id=?",(str(rid),))
+            if previous and previous["sha256"] != actual:
+                fail(409,"Infrared trace conflicts with an existing upload")
+            if not previous:
+                c.exec_driver_sql("INSERT INTO infrared_traces VALUES(?,?,?,?)",(str(rid),actual,bytes(data),utc()))
+                audit(c,str(eid),device["id"],"infrared_accepted")
+        return {"recording_id":str(rid),"sha256":actual,"status":"accepted"}
+
     @app.put(p+"/exams/{eid}/import",openapi_extra={"requestBody":WAV_BODY})
     async def manual_import(eid:uuid.UUID,request:Request):
         with store.transaction() as c:
@@ -314,6 +353,41 @@ def create_app(root=None, base=None, *, demo=False, background=True):
                 fail(404,"Audio unavailable")
             return FileResponse(path,media_type="audio/wav")
 
+    @app.post(p+"/exams/{eid}/cycles")
+    def annotate_cycle(eid:uuid.UUID,body:dto.Cycle,request:Request):
+        exam_id = str(eid)
+        start_frame, end_frame = round(body.start_s * RATE), round(body.end_s * RATE)
+        with store.transaction() as c:
+            actor = identity(c,request,"reviewer")
+            exam = exam_for(c,actor,eid)
+            if exam["mode"] != "lung" or exam["status"] not in {"ready","reviewed","repeat_requested"}:
+                fail(409,"Choose an analyzed respiratory recording")
+            if body.end_s > exam["duration"]:
+                fail(422,"Cycle ends outside the recording")
+            session = one(c,"SELECT json_extract(result,'$.quality.usable') AS usable FROM analyses WHERE exam_id=?",(exam_id,))
+        samples = read_pcm(store.media(exam["recording_id"],"original").read_bytes(),exam["duration"])
+        cycle_pcm = samples[start_frame:end_frame]
+        preview, _ = analyze(cycle_pcm,"lung")
+        quality = preview["quality"]
+        if not session or not session["usable"] or not quality["usable"]:
+            inference = {"status":"abstained","scope":"annotated_cycle","reason":"poor_quality"}
+        else:
+            inference = predict_cycle(cycle_pcm,RATE,models)
+        key = inference.get("model_id") or inference.get("reason") or inference["status"]
+        stamp = utc()
+        result = dict(start_s=start_frame/RATE,end_s=end_frame/RATE,quality=quality,inference=inference,created_at=stamp)
+        with store.transaction(True) as c:
+            actor = identity(c,request,"reviewer")
+            exam_for(c,actor,eid)
+            args = (exam_id,start_frame,end_frame,key)
+            existing = one(c,"SELECT result FROM respiratory_cycles WHERE exam_id=? AND start_frame=? AND end_frame=? AND model_key=?",args)
+            if existing:
+                return json.loads(existing["result"])
+            c.exec_driver_sql("""INSERT INTO respiratory_cycles(exam_id,reviewer_id,start_frame,end_frame,model_key,result,created_at)
+                VALUES(?,?,?,?,?,?,?)""",(exam_id,actor["id"],start_frame,end_frame,key,json.dumps(result,allow_nan=False),stamp))
+            audit(c,exam_id,actor["id"],"respiratory_cycle_analyzed")
+        return result
+
     @app.post(p+"/exams/{eid}/reviews",status_code=201)
     def review(eid:uuid.UUID,body:dto.Review,request:Request):
         with store.transaction(True) as c:
@@ -333,6 +407,8 @@ def create_app(root=None, base=None, *, demo=False, background=True):
         with store.transaction() as c:
             actor = identity(c,request,"reviewer")
             result = presentation(c,actor,exam_for(c,actor,eid))
+            if "infrared" in result:
+                result["infrared"].pop("samples")
             if result["analysis"]:
                 for key in ("waveform","spectrogram"):
                     result["analysis"].pop(key,None)
@@ -350,7 +426,8 @@ def create_app(root=None, base=None, *, demo=False, background=True):
     schema["security"] = [{"browserSession":[]}]
     for path, method in [(p+"/auth/login","post"),(p+"/health","get")]:
         schema["paths"][path][method]["security"] = []
-    for path, method in [(p+"/device/assignment","get"),(p+"/exams/{eid}/recordings/{rid}","put")]:
+    for path, method in [(p+"/device/assignment","get"),(p+"/exams/{eid}/recordings/{rid}","put"),
+                         (p+"/exams/{eid}/recordings/{rid}/infrared","put")]:
         schema["paths"][path][method]["security"] = [{"deviceToken":[]}]
     return app
 

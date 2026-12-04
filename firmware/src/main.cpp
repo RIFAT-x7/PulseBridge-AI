@@ -73,7 +73,7 @@ void recoverAndSend() {
     }
     change(pb::Event::ready);
     if (!connectedAndTimed() || demoMode()) { sendTime = millis() + 10000; return; }
-    File f = cardStorage().audio(next);
+    File f = cardStorage().payload(next);
     change(pb::Event::send);
     UploadResult result = f ? networkTransport().transmit(next, f) : UploadResult::retry;
     f.close();

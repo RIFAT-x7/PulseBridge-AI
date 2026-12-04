@@ -51,6 +51,15 @@ inline bool validDigest(const char *s) {
 
 inline bool validDuration(unsigned seconds) { return seconds == 20 || seconds == 30 || seconds == 60; }
 
+inline bool queuedFileName(const char *name, bool infrared) {
+    if (!name || strlen(name) != (infrared ? 76u : 77u) || name[36] != '_' ||
+        strcmp(name + 73, infrared ? ".ir" : ".wav") != 0) return false;
+    char exam[37] = {}, recording[37] = {};
+    memcpy(exam, name, 36);
+    memcpy(recording, name + 37, 36);
+    return validId(exam) && validId(recording);
+}
+
 inline uint32_t retryMs(unsigned failures) {
     unsigned exponent = failures > 6 ? 6 : failures;
     return exponent == 6 ? 60000u : (1000u << exponent);

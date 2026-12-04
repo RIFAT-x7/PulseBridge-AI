@@ -11,7 +11,7 @@ struct Assignment {
         return pb::validId(id.c_str()) && pb::validDuration(seconds) && (mode == "heart" || mode == "lung");
     }
 };
-struct Recording { String exam, id, digest; };
+struct Recording { String exam, id, digest; bool infrared; };
 enum class UploadResult { accepted, retry, held };
 
 struct AudioSource {
@@ -29,7 +29,7 @@ struct Storage {
     virtual bool begin() = 0;
     virtual bool capture(const Assignment &, AudioSource &, PulseSource &) = 0;
     virtual bool next(Recording &) = 0;
-    virtual File audio(const Recording &) = 0;
+    virtual File payload(const Recording &) = 0;
     virtual bool acknowledge(const Recording &) = 0;
     virtual bool hold(const Recording &) = 0;
     virtual bool hasExam(const String &) = 0;

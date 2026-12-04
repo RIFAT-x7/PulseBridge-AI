@@ -17,7 +17,12 @@ Leave an examination at awaiting upload. Select its device UUID from the private
 
 Use `run` to combine capture and sync. Add `--wav path-to-authorized.wav` to replay a dataset sample, or `--fault offline` to leave a queued file. The default local spool is .runtime/demo/queue. The client removes the pending marker only after checking all acknowledgment fields.
 
-## Private backup and recovery
+## Reviewer measurements
+For a review-ready lung recording, the assigned reviewer can mark a complete breath using the playback position or enter start and end times in seconds. Choose **Analyze cycle** to save the interval and its result. With no lung weights installed, the interval still saves and the result displays **Model unavailable** if signal quality passes. Poor signal quality produces an abstention. The patient view omits the cycle results.
+
+When an assigned device supplies infrared samples, its reviewer sees the raw count range, sample count, nominal sampling rate and trace. Wokwi traces carry a simulation label.
+
+## Private backup and recovery procedure
 Stop the service before taking a snapshot. Snapshots contain media, credentials, sessions and text. Restrict access to them and keep separate authorized copies of private datasets and model weights. Restore to a new directory. The archive manifest is verified before finalization.
 
 ```powershell

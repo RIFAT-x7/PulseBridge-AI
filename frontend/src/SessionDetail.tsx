@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import InfraredTrace from './InfraredTrace'
 import {
   ArrowLeft,
   ArrowDownToLine,
@@ -284,7 +285,7 @@ export default function SessionDetail({
               </p>
             )}
           </section>
-          {reviewer && exam.recording_id && <SignalPanel key={exam.id} exam={exam} t={t} />}
+          {reviewer && exam.recording_id && <SignalPanel key={exam.id} exam={exam} t={t} lang={lang} refresh={refresh} />}
           <section className="card">
             <div className="section-title">
               <h3>{t('Reviewer feedback', 'পর্যালোচকের মতামত')}</h3>
@@ -383,9 +384,10 @@ export default function SessionDetail({
                 </div>
                 <div>
                   <dt>{t('Classifier', 'শ্রেণিবিন্যাস মডেল')}</dt>
-                  <dd>{statusLabel(exam.analysis.inference?.status || 'unavailable', t)}</dd>
+                  <dd>{exam.analysis.inference?.reason === 'annotated_cycle_required' ? t('Mark one complete cycle','একটি সম্পূর্ণ চক্র চিহ্নিত করুন') : statusLabel(exam.analysis.inference?.status || 'unavailable', t)}</dd>
                 </div>
               </dl>
+              {exam.infrared && <InfraredTrace trace={exam.infrared} t={t} />}
               {exam.analysis.inference && (
                 <details>
                   <summary>{t('View model output', 'মডেলের আউটপুট দেখুন')}</summary>

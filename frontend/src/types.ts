@@ -42,8 +42,17 @@ export interface Exam {
   created_at: string
   recording_id: string | null
   analysis?: Analysis | null
+  cycles?: RespiratoryCycle[]
+  infrared?: { samples: number[]; sample_count: number; nominal_hz: number; source: 'hardware' | 'wokwi' }
   reviews: { text: string; repeat: boolean; created_at: string }[]
   audit: { event: string; created_at: string }[]
+}
+export interface RespiratoryCycle {
+  start_s: number
+  end_s: number
+  quality: { score: number; usable: boolean; flags: string[] }
+  inference: { status: string; label?: string; score?: number; reason?: string; scope?: string; model_id?: string }
+  created_at: string
 }
 export const locations: Record<Mode, { id: string; en: string; bn: string }[]> = {
   heart: [

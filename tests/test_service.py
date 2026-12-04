@@ -112,6 +112,78 @@ def test_other_patient_and_reviewer(app):
         assert other.get(path+"/audio").status_code in {403,404}
         assert other.get(path+"/summary").status_code in {403,404}
         assert other.post(path+"/reviews",json={"text":"test","repeat":False}).status_code in {403,404}
+        assert other.post(path+"/cycles",json={"start_s":0,"end_s":1}).status_code in {403,404}
+
+
+@pytest.mark.parametrize("fault", [None, "silence"])
+def test_reviewer_cycle_retries_bounds_and_quality(app, monkeypatch, fault):
+    patient = account(app,"patient")
+    patient.post(P+"/consent",json={"accepted":True}).raise_for_status()
+    device = next(d for d in patient.get(P+"/devices").json() if d["source"]=="virtual")
+    spec = dict(device_id=device["id"],mode="lung",site="posterior-left",duration=20)
+    path = P+"/exams/"+patient.post(P+"/exams",json=spec).json()["id"]
+    reviewer = account(app,"reviewer")
+    interval = {"start_s":0.3,"end_s":1.3}
+    assert reviewer.post(path+"/cycles",json=interval).status_code==409
+    audio = synthesize("lung",20,fault=fault)
+    url, headers = uploader(app,device,path.split("/")[-1],audio)
+    patient.put(url,headers=headers,content=audio).raise_for_status()
+    assert app.state.worker.analysis_once()
+    assert patient.post(path+"/cycles",json=interval).status_code==403
+    for bad in ({"start_s":1,"end_s":1.2},{"start_s":18,"end_s":21}):
+        assert reviewer.post(path+"/cycles",json=bad).status_code==422
+    calls = []
+    def fixture_model(pcm,rate,models):
+        calls.append(len(pcm))
+        return dict(status="unavailable",scope="annotated_cycle",reason="missing_or_incompatible_weights")
+    monkeypatch.setattr("backend.main.predict_cycle",fixture_model)
+    results = [reviewer.post(path+"/cycles",json=interval).json() for _ in range(2)]
+    assert results[0]==results[1]
+    assert results[0]["inference"]["reason"]==("poor_quality" if fault else "missing_or_incompatible_weights")
+    assert calls==([] if fault else [16000,16000])
+    assert reviewer.get(path+"/summary").json()["cycles"]==[results[0]]
+    assert "cycles" not in patient.get(path).json()
+    assert "cycles" not in reviewer.get(P+"/exams").json()[0]
+
+
+def test_infrared_trace_binding_retry_and_visibility(app):
+    import struct
+    patient = account(app,"patient")
+    patient.post(P+"/consent",json={"accepted":True}).raise_for_status()
+    device = patient.post(P+"/devices",json={"source":"hardware","name":"Synthetic optical fixture"}).json()
+    spec = dict(device_id=device["id"],mode="heart",site="MV",duration=20)
+    eid = patient.post(P+"/exams",json=spec).json()["id"]
+    detail = P+"/exams/"+eid
+    path = detail+"/recordings/"+uid()
+    data = synthesize("heart",20)
+    token = {"Authorization":"Bearer "+device["token"]}
+    def upload(raw, **overrides):
+        headers = dict(token,**{"Content-Type":"application/octet-stream","X-Content-SHA256":hashlib.sha256(raw).hexdigest()})
+        return patient.put(path+"/infrared",content=raw,headers=dict(headers,**overrides))
+    raw = struct.pack("<3I",40002,260000,73)
+    assert upload(raw).status_code==404
+    patient.put(path,content=data,headers=dict(token,**{"Content-Type":"audio/wav",
+        "X-Content-SHA256":hashlib.sha256(data).hexdigest()})).raise_for_status()
+    other = patient.post(P+"/devices",json={"source":"hardware","name":"Other fixture"}).json()
+    assert upload(raw,Authorization="Bearer "+other["token"]).status_code==404
+    assert upload(raw,**{"X-Content-SHA256":"0"*64}).status_code==422
+    assert upload(raw,**{"Content-Type":"audio/wav"}).status_code==415
+    for invalid in (b"",raw[:-1],struct.pack("<I",262144)):
+        assert upload(invalid).status_code==422
+    assert upload(bytes(8404)).status_code==413
+    ack = upload(raw)
+    assert ack.is_success and upload(raw).json()==ack.json()
+    assert ack.json()["sha256"]==hashlib.sha256(raw).hexdigest()
+    assert upload(raw[:4]).status_code==409
+    reviewer = account(app,"reviewer")
+    assert reviewer.get(detail).json()["infrared"]["samples"]==[40002,260000,73]
+    summary = reviewer.get(detail+"/summary").json()
+    assert summary["infrared"]==dict(source="hardware",sample_count=3,nominal_hz=100)
+    assert [r["event"] for r in summary["audit"]].count("infrared_accepted")==1
+    assert "infrared" not in patient.get(detail).json()
+    assert "infrared" not in reviewer.get(P+"/exams").json()[0]
+    patient.delete(P+"/devices/"+device["id"]).raise_for_status()
+    assert upload(raw).status_code==401
 
 
 def test_upload_integrity_idempotency_permissions_and_recovery(app,monkeypatch):

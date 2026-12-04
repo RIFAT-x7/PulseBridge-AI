@@ -49,8 +49,10 @@ public:
     }
     UploadResult transmit(const Recording &r, File &f) override {
         WiFiClientSecure client; HTTPClient http;
-        if (!startHttp(client, http, "/api/v1/exams/" + r.exam + "/recordings/" + r.id)) return UploadResult::retry;
-        http.addHeader("Content-Type", "audio/wav");
+        String resource = "/api/v1/exams/" + r.exam + "/recordings/" + r.id;
+        if (r.infrared) resource += "/infrared";
+        if (!startHttp(client, http, resource)) return UploadResult::retry;
+        http.addHeader("Content-Type", r.infrared ? "application/octet-stream" : "audio/wav");
         http.addHeader("X-Content-SHA256", r.digest);
         int code = http.sendRequest("PUT", &f, f.size());
         JsonDocument reply;

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Activity, Waves } from 'lucide-react'
 import { base } from './api'
-import type { Exam, Txt } from './types'
+import type { Exam, Language, Txt } from './types'
+import RespiratoryCycles from './RespiratoryCycles'
 
-export default function SignalPanel({ exam, t }: { exam: Exam; t: Txt }) {
+export default function SignalPanel({ exam, t, lang, refresh }: { exam: Exam; t: Txt; lang: Language; refresh: () => Promise<void> }) {
   const audio = useRef<HTMLAudioElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [view, setView] = useState<'waveform' | 'spectrogram'>('waveform')
@@ -167,6 +168,9 @@ export default function SignalPanel({ exam, t }: { exam: Exam; t: Txt }) {
             'অডিও লোড হয়নি। সেশনটি রিফ্রেশ করে আবার চেষ্টা করুন।',
           )}
         </p>
+      )}
+      {exam.mode === 'lung' && analysis && ['ready','reviewed','repeat_requested'].includes(exam.status) && (
+        <RespiratoryCycles key={exam.id} exam={exam} cursor={cursor} lang={lang} t={t} refresh={refresh}/>
       )}
     </section>
   )

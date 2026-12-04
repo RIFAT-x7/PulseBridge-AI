@@ -17,6 +17,13 @@ int main() {
     const char *id = "00112233-4455-4677-8899-aabbccddeeff";
     const char *other = "00112233-4455-4677-8899-aabbccddeefa";
     std::string hash(64, 'a'); const char *h = hash.c_str();
+    std::string stem = std::string(id) + "_" + other;
+    check(queuedFileName((stem + ".wav").c_str(), false), "finalized audio queue entry");
+    check(queuedFileName((stem + ".ir").c_str(), true), "finalized infrared queue entry");
+    check(!queuedFileName((stem + ".ir").c_str(), false), "infrared never sent as audio");
+    for (const char *suffix : {".irpart", ".irsha", ".irdone", ".irheld"})
+        check(!queuedFileName((stem + suffix).c_str(), true), "private infrared marker excluded from queue");
+    check(!queuedFileName(("x"+stem.substr(1)+".ir").c_str(), true), "invalid infrared exam ID");
     check(validId(id) && !validId("../00112233-4455-4677-8899-aabbccdd"), "UUID syntax");
     check(!validId(nullptr) && !validDigest(nullptr) && !validDigest("abc"), "missing identifiers");
     check(!validDuration(0) && !validDuration(61), "reject invalid duration");

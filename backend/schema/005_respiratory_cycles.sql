@@ -1,0 +1,1 @@
+CREATE TABLE respiratory_cycles (id INTEGER PRIMARY KEY, exam_id TEXT NOT NULL REFERENCES exams, reviewer_id TEXT NOT NULL REFERENCES users, start_frame INTEGER NOT NULL, end_frame INTEGER NOT NULL, model_key TEXT NOT NULL, result TEXT NOT NULL, created_at TEXT NOT NULL, CHECK(start_frame>=0 AND end_frame>start_frame), UNIQUE(exam_id,start_frame,end_frame,model_key));

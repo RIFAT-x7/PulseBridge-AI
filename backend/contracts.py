@@ -43,3 +43,14 @@ class Simulation(Body):
 class Review(Body):
     text: str = Field(min_length=1,max_length=3000)
     repeat: bool = False
+
+
+class Cycle(Body):
+    start_s: float = Field(ge=0,lt=60,allow_inf_nan=False)
+    end_s: float = Field(gt=0,le=60,allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def check_bounds(self):
+        if round(self.end_s * 16000) - round(self.start_s * 16000) < 4000:
+            raise ValueError("Select a complete cycle of at least 0.25 seconds")
+        return self
