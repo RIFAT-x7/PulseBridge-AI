@@ -1,0 +1,4 @@
+allowBuilds:
+  esbuild: true
+storeDir: ../.tools/frontend/store
+verifyDepsBeforeRun: false
