@@ -1,0 +1,16 @@
+CREATE TABLE users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('patient','reviewer')));
+CREATE TABLE sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users, expires INTEGER NOT NULL);
+CREATE TABLE consents (user_id TEXT NOT NULL REFERENCES users, version TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(user_id,version));
+CREATE TABLE devices (id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users, name TEXT NOT NULL, source TEXT NOT NULL, token TEXT NOT NULL UNIQUE, active INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE exams (id TEXT PRIMARY KEY, patient_id TEXT NOT NULL REFERENCES users, reviewer_id TEXT NOT NULL REFERENCES users, device_id TEXT NOT NULL REFERENCES devices, mode TEXT NOT NULL, site TEXT NOT NULL, duration INTEGER NOT NULL CHECK(duration IN (20,30,60)), status TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE UNIQUE INDEX one_open_exam_per_device ON exams(device_id) WHERE status IN ('awaiting_upload','capturing','offline');
+CREATE TABLE recordings (id TEXT PRIMARY KEY, exam_id TEXT NOT NULL UNIQUE REFERENCES exams, sha256 TEXT NOT NULL, created_at TEXT NOT NULL, bytes INTEGER NOT NULL);
+CREATE TABLE jobs (exam_id TEXT PRIMARY KEY REFERENCES exams, state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, error TEXT);
+CREATE TABLE analyses (exam_id TEXT PRIMARY KEY REFERENCES exams, result TEXT NOT NULL);
+CREATE TABLE reviews (id INTEGER PRIMARY KEY, exam_id TEXT NOT NULL REFERENCES exams, author TEXT NOT NULL REFERENCES users, text TEXT NOT NULL, repeat INTEGER NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE audit (id INTEGER PRIMARY KEY, exam_id TEXT REFERENCES exams, actor TEXT NOT NULL, event TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE INDEX exams_owner ON exams(patient_id,created_at);
+CREATE INDEX exams_reviewer ON exams(reviewer_id,created_at);
+CREATE INDEX audit_exam ON audit(exam_id,id);
+CREATE TABLE login_limits (ip TEXT PRIMARY KEY, started INTEGER NOT NULL, attempts INTEGER NOT NULL);
+CREATE TABLE captures (exam_id TEXT PRIMARY KEY REFERENCES exams, offline INTEGER NOT NULL, state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, next_try INTEGER NOT NULL DEFAULT 0);

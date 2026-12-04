@@ -1,0 +1,320 @@
+"""Run one local API process per storage directory via scripts/manage.py."""
+from contextlib import asynccontextmanager
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import uuid
+from typing import Literal
+
+from fastapi import FastAPI, Request, Response, Query
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import IntegrityError
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.concurrency import run_in_threadpool
+
+from backend import contracts as dto
+from backend.jobs import Worker
+from backend.lock import exclusive
+from backend.service import (CONSENT_VERSION, COOKIE, accept, device_identity, exam_for,
+                             fail, identity, login, presentation)
+from backend.store import ROOT, Store, audit, digest, many, one, uid, utc
+from dsp.audio import MAX_WAV
+
+
+def create_app(root=None, base=None, *, demo=False, background=True):
+    store = Store(root or os.environ.get("PULSE_DATA",ROOT/".runtime"))
+    base = base or os.environ.get("PULSE_ORIGIN","http://127.0.0.1:8765")
+    models = Path(os.environ.get("PULSE_MODELS",ROOT/".data/models"))
+    worker = Worker(store,base,models)
+    secure = os.environ.get("PULSE_PROFILE","development") == "release"
+    if secure and (demo or not base.startswith("https://")):
+        raise ValueError("Release profile requires HTTPS and explicitly provisioned accounts")
+
+    @asynccontextmanager
+    async def lifespan(app):
+        with exclusive(store.root / "service.lock"):
+            store.migrate()
+            if demo:
+                store.seed()
+            if background:
+                worker.recover()
+                worker.thread.start()
+            try:
+                yield
+            finally:
+                if background:
+                    worker.stop.set()
+                    worker.wake.set()
+                    await run_in_threadpool(worker.thread.join)
+                store.engine.dispose()
+
+    app = FastAPI(title="PulseBridge AI Research API",version="0.1.0",lifespan=lifespan,
+                  docs_url=None if secure else "/docs",redoc_url=None,openapi_url=None if secure else "/openapi.json")
+    from urllib.parse import urlsplit
+    host = urlsplit(base).hostname
+    app.add_middleware(TrustedHostMiddleware,allowed_hosts=list({host,"localhost","127.0.0.1","[::1]"}))
+    app.state.store, app.state.worker = store, worker
+
+    @app.middleware("http")
+    async def browser_security(request,call_next):
+        if request.method not in {"GET","HEAD","OPTIONS"}:
+            origin = request.headers.get("origin")
+            # Same-origin Vite development proxy uses 5173.
+            allowed = {base}
+            if not secure:
+                allowed.update({"http://127.0.0.1:5173","http://localhost:5173"})
+                if host in {"127.0.0.1","localhost"}:
+                    port = urlsplit(base).port or 80
+                    allowed.update({f"http://localhost:{port}",f"http://127.0.0.1:{port}"})
+            if origin and origin not in allowed:
+                return JSONResponse({"detail":"Origin rejected"},403)
+            if request.headers.get("sec-fetch-site") == "cross-site":
+                return JSONResponse({"detail":"Cross-site request rejected"},403)
+            limit = MAX_WAV if request.method == "PUT" else 16384
+            length = request.headers.get("content-length")
+            if length and (not length.isdecimal() or len(length)>10 or int(length)>limit):
+                return JSONResponse({"detail":"Request too large"},413)
+            if request.method == "POST" and not length and request.headers.get("transfer-encoding"):
+                return JSONResponse({"detail":"Length required"},411)
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"]="nosniff"
+        response.headers["Referrer-Policy"]="no-referrer"
+        response.headers["X-Frame-Options"]="DENY"
+        response.headers["Cache-Control"]="no-store" if request.url.path.startswith("/api") else "no-cache"
+        if request.url.path not in {"/docs","/openapi.json"}:
+            response.headers["Content-Security-Policy"]="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        return response
+
+    p = "/api/v1"
+
+    @app.get(p+"/health")
+    def health():
+        with store.transaction() as c:
+            schema = c.exec_driver_sql("SELECT MAX(version) FROM migrations").scalar()
+        return {"status":"ok","version":"0.1.0","schema":schema,"instance":os.environ.get("PULSE_INSTANCE","development")}
+
+    @app.post(p+"/auth/login")
+    def signin(body:dto.Login,request:Request,response:Response):
+        token = login(store,request.client.host if request.client else "local",body)
+        response.set_cookie(COOKIE,token,httponly=True,secure=secure,samesite="strict",max_age=28800,path="/")
+        return {"status":"signed_in"}
+
+    @app.post(p+"/auth/logout")
+    def logout(request:Request,response:Response):
+        with store.transaction(True) as c:
+            c.exec_driver_sql("DELETE FROM sessions WHERE token=?",(digest(request.cookies.get(COOKIE,"")),))
+        response.delete_cookie(COOKIE,path="/")
+        return {"status":"signed_out"}
+
+    @app.get(p+"/me")
+    def me(request:Request):
+        with store.transaction() as c:
+            return identity(c,request)
+
+    @app.post(p+"/consent")
+    def consent(body:dto.Consent,request:Request):
+        with store.transaction(True) as c:
+            user = identity(c,request,"patient")
+            c.exec_driver_sql("INSERT OR IGNORE INTO consents VALUES(?,?,?)",(user["id"],CONSENT_VERSION,utc()))
+            return identity(c,request)
+
+    @app.get(p+"/devices")
+    def devices(request:Request):
+        with store.transaction() as c:
+            user = identity(c,request,"patient")
+            rows = many(c,"SELECT id,name,source,active,managed FROM devices WHERE owner=? ORDER BY name",(user["id"],))
+            for row in rows:
+                row["active"] = bool(row["active"])
+                row["managed"] = bool(row["managed"])
+            return rows
+
+    @app.post(p+"/devices",status_code=201)
+    def register(body:dto.Device,request:Request):
+        with store.transaction(True) as c:
+            user = identity(c,request,"patient")
+            if not user["consented"]:
+                fail(403,"Provide research consent first")
+            key, device = secrets.token_urlsafe(32), uid()
+            c.exec_driver_sql("INSERT INTO devices(id,owner,name,source,token) VALUES(?,?,?,?,?)",(device,user["id"],body.name,body.source,digest(key)))
+            audit(c,None,user["id"],"device_registered")
+            return {"id":device,"token":key,"source":body.source}
+
+    @app.delete(p+"/devices/{device_id}")
+    def revoke(device_id:uuid.UUID,request:Request):
+        with store.transaction(True) as c:
+            user = identity(c,request,"patient")
+            if not c.exec_driver_sql("UPDATE devices SET active=0 WHERE id=? AND owner=?",(str(device_id),user["id"])).rowcount:
+                fail(404,"Device unavailable")
+            c.exec_driver_sql("UPDATE captures SET state='cancelled' WHERE exam_id IN (SELECT id FROM exams WHERE device_id=?)",(str(device_id),))
+            c.exec_driver_sql("UPDATE exams SET status='cancelled' WHERE device_id=? AND status IN ('capturing','awaiting_upload','offline')",(str(device_id),))
+            audit(c,None,user["id"],"device_revoked")
+            return {"status":"revoked"}
+
+    @app.get(p+"/device/assignment")
+    def assignment(request:Request):
+        with store.transaction() as c:
+            device = device_identity(c,request)
+            return {"exam":one(c,"""SELECT id,mode,duration,site FROM exams WHERE device_id=?
+                AND status IN ('awaiting_upload','capturing','offline')""",(device["id"],))}
+
+    @app.post(p+"/exams",status_code=201)
+    def new_exam(body:dto.Examination,request:Request):
+        with store.transaction(True) as c:
+            user = identity(c,request,"patient")
+            if not user["consented"]:
+                fail(403,"Provide research consent first")
+            device = one(c,"SELECT id FROM devices WHERE id=? AND owner=? AND active=1",(str(body.device_id),user["id"]))
+            if not device:
+                fail(404,"Device unavailable")
+            reviewer = one(c,"SELECT id FROM users WHERE role='reviewer' ORDER BY username LIMIT 1")
+            if not reviewer:
+                fail(409,"No reviewer is available")
+            eid = uid()
+            try:
+                c.exec_driver_sql("INSERT INTO exams VALUES(?,?,?,?,?,?,?,'awaiting_upload',?)",
+                                  (eid,user["id"],reviewer["id"],device["id"],body.mode,body.site,body.duration,utc()))
+            except IntegrityError:
+                fail(409,"This device already has an open examination")
+            audit(c,eid,user["id"],"exam_created")
+            return presentation(c,user,exam_for(c,user,eid))
+
+    @app.get(p+"/exams")
+    def history(request:Request):
+        with store.transaction() as c:
+            user = identity(c,request)
+            col = "reviewer_id" if user["role"]=="reviewer" else "patient_id"
+            ids = many(c,f"SELECT id FROM exams WHERE {col}=? ORDER BY created_at DESC",(user["id"],))
+            return [presentation(c,user,exam_for(c,user,e["id"]),False) for e in ids]
+
+    @app.get(p+"/exams/{eid}")
+    def detail(eid:uuid.UUID,request:Request):
+        with store.transaction() as c:
+            user = identity(c,request)
+            return presentation(c,user,exam_for(c,user,eid))
+
+    @app.post(p+"/exams/{eid}/simulate",status_code=202)
+    def simulate(eid:uuid.UUID,body:dto.Simulation,request:Request):
+        with store.transaction(True) as c:
+            user = identity(c,request,"patient")
+            exam = exam_for(c,user,eid)
+            keys = store.root / "device-keys.json"
+            managed = keys.is_file() and exam["device_id"] in json.loads(keys.read_text())
+            if not demo or exam["source"]!="virtual" or not managed or exam["status"]!="awaiting_upload":
+                fail(409,"Capture is unavailable for this device or exam")
+            c.exec_driver_sql("INSERT INTO captures(exam_id,offline,state) VALUES(?,?,'pending')",(str(eid),int(body.offline)))
+            c.exec_driver_sql("UPDATE exams SET status='capturing' WHERE id=?",(str(eid),))
+            audit(c,str(eid),user["id"],"capture_started")
+        worker.wake.set()
+        return {"status":"capturing"}
+
+    @app.post(p+"/exams/{eid}/sync",status_code=202)
+    def sync(eid:uuid.UUID,request:Request):
+        with store.transaction(True) as c:
+            user = identity(c,request,"patient")
+            exam = exam_for(c,user,eid)
+            if exam["status"]!="offline" or not c.exec_driver_sql("""UPDATE captures SET offline=0,state='pending',
+                next_try=0,attempts=0 WHERE exam_id=? AND state IN ('offline','pending')""",(str(eid),)).rowcount:
+                fail(409,"No saved capture is available to retry")
+            c.exec_driver_sql("UPDATE exams SET status='capturing' WHERE id=?",(str(eid),))
+            audit(c,str(eid),user["id"],"sync_requested")
+        worker.wake.set()
+        return {"status":"capturing"}
+
+    async def wav_body(request):
+        if request.headers.get("content-type","").split(";")[0].strip().lower() not in {"audio/wav","audio/wave","audio/x-wav"}:
+            fail(415,"Expected audio/wav")
+        data = bytearray()
+        async for chunk in request.stream():
+            if len(data)+len(chunk)>MAX_WAV:
+                fail(413,"Recording exceeds size limit")
+            data.extend(chunk)
+        return bytes(data)
+
+    @app.put(p+"/exams/{eid}/recordings/{rid}")
+    async def put(eid:uuid.UUID,rid:uuid.UUID,request:Request):
+        with store.transaction() as c:
+            device_identity(c,request)
+        checksum = request.headers.get("x-content-sha256","")
+        if not re.fullmatch("[a-fA-F0-9]{64}",checksum):
+            fail(422,"Expected SHA-256 header")
+        pulse = request.headers.get("x-simulated-ppg-bpm")
+        try:
+            pulse = float(pulse) if pulse else None
+        except ValueError:
+            fail(422,"Invalid pulse")
+        data = await wav_body(request)
+        def commit():
+            with store.transaction(True) as c:
+                return accept(store,c,device_identity(c,request),eid,rid,data,checksum.lower(),pulse)
+        ack = await run_in_threadpool(commit)
+        worker.wake.set()
+        return ack
+
+    @app.put(p+"/exams/{eid}/import")
+    async def manual_import(eid:uuid.UUID,request:Request):
+        with store.transaction() as c:
+            user = identity(c,request,"patient")
+            exam = exam_for(c,user,eid)
+            if exam["source"]!="manual":
+                fail(409,"Select a manual import examination")
+        data = await wav_body(request)
+        def commit():
+            with store.transaction(True) as c:
+                actor = identity(c,request,"patient")
+                device = one(c,"SELECT * FROM devices WHERE id=? AND owner=? AND active=1",(exam["device_id"],actor["id"]))
+                if not device:
+                    fail(404,"Device unavailable")
+                return accept(store,c,device,eid,uuid.uuid5(eid,"manual"),data,hashlib.sha256(data).hexdigest())
+        ack = await run_in_threadpool(commit)
+        worker.wake.set()
+        return ack
+
+    @app.get(p+"/exams/{eid}/audio")
+    def audio(eid:uuid.UUID,request:Request,kind:Literal["original","processed"]=Query("original")):
+        with store.transaction() as c:
+            user = identity(c,request,"reviewer")
+            exam = exam_for(c,user,eid)
+            if not exam["recording_id"]:
+                fail(404,"Recording pending")
+            path = store.media(exam["recording_id"],kind)
+            if not path.is_file():
+                fail(404,"Audio unavailable")
+            return FileResponse(path,media_type="audio/wav")
+
+    @app.post(p+"/exams/{eid}/reviews",status_code=201)
+    def review(eid:uuid.UUID,body:dto.Review,request:Request):
+        with store.transaction(True) as c:
+            actor = identity(c,request,"reviewer")
+            exam = exam_for(c,actor,eid)
+            if exam["status"] not in {"ready","reviewed","repeat_requested"}:
+                fail(409,"Wait for analysis before reviewing")
+            c.exec_driver_sql("INSERT INTO reviews(exam_id,author,text,repeat,created_at) VALUES(?,?,?,?,?)",
+                              (str(eid),actor["id"],body.text,int(body.repeat),utc()))
+            status = "repeat_requested" if body.repeat else "reviewed"
+            c.exec_driver_sql("UPDATE exams SET status=? WHERE id=?",(status,str(eid)))
+            audit(c,str(eid),actor["id"],status)
+            return presentation(c,actor,exam_for(c,actor,eid))
+
+    @app.get(p+"/exams/{eid}/summary")
+    def summary(eid:uuid.UUID,request:Request):
+        with store.transaction() as c:
+            actor = identity(c,request,"reviewer")
+            result = presentation(c,actor,exam_for(c,actor,eid))
+            if result["analysis"]:
+                for key in ("waveform","spectrogram"):
+                    result["analysis"].pop(key,None)
+            result["research_use_only"]=True
+            return JSONResponse(result,headers={"Content-Disposition":f'attachment; filename="research-{eid}.json"'})
+
+    dist = ROOT/"frontend/dist"
+    if (dist/"index.html").is_file():
+        app.mount("/",StaticFiles(directory=dist,html=True),name="application")
+    return app
+
+
+def application():
+    return create_app(demo=os.environ.get("PULSE_DEMO")=="1")
