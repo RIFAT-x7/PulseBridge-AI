@@ -1,13 +1,13 @@
-# Acceptance and traceability
-|ID|Requirement|Implementation destination|Verification|
-|---|---|---|---|
-|R1|Authenticated synthetic users, consent, object ownership, audit|backend|Service role and cross-user tests|
-|R2|Stable device identity, SHA-256, one recording per examination, durable ACK|backend, simulator, firmware|Upload, conflict and recovery tests|
-|R3|Bilingual guided patient and reviewer workflow, audio, charts, feedback and export|frontend, backend|Components and browser journey|
-|R4|Validated originals, exploratory filtering, quality before inference, optional pulse|dsp, backend|Numerical fixtures and job recovery|
-|R5|Authorized data, integrity manifests, patient-disjoint splits|ml|Parser and split tests|
-|R6|Independent models, weights, actual benchmark metrics and abstention|ml|Train and evaluate on real held-out examples|
-|R7|ESP32-S3 simulation and hardware firmware|firmware|Host tests, both builds, Wokwi run separately|
-|R8|Physical handoff, calibration, preliminary CAD|firmware, cad, docs|Document review; physical tests deferred|
-|R9|Local setup, service lifecycle, CI, backup and restore|scripts, config, .github|Install, launch and recover a disposable instance|
-|R10|Research scope, privacy, data retention and release evidence|docs|Reconcile test, training and hardware records|
+# Acceptance traceability
+|ID|Scope|Implementation|Evidence|Status|
+|---|---|---|---|---|
+|R1|Authentication, consent, assignments and audit|backend/main.py, service.py, schema/|tests/test_service.py, browser role journeys|COMPLETE for local demo|
+|R2|Stable device binding, hashes, offline queue, retry and duplicate handling|simulator/device.py, backend/jobs.py, service.py|tests/test_live.py, tests/test_faults.py, tests/test_service.py|COMPLETE for software transport|
+|R3|Bilingual guide, patient history, reviewer audio/plots, feedback and export|frontend/src, versioned API|frontend/tests/components.test.tsx, tests/browser/workspace.spec.ts|COMPLETE for automated scope|
+|R4|PCM validation, resampling, filtering, quality first, pulse and previews|dsp/audio.py, simulator/device.py, backend/jobs.py|tests/test_signals.py, tests/test_service.py, ml/reports/heart-field-audit.json|COMPLETE for exploratory implementation|
+|R5|Authorized datasets, hashes, split isolation and annotations|ml/acquire.py, prepare.py, features.py|ml/tests/test_research.py, ml/DATASETS.md|PARTIAL; ICBHI real-data access BLOCKED|
+|R6|Baseline/CNN selection, evaluation, artifacts and abstention|ml/train.py, runtime.py, inference.py, evaluate.py|ml/reports, ml/MODEL_CARDS.md, tests/test_trained.py|PARTIAL; cardiac COMPLETE, real respiratory training BLOCKED|
+|R7|Auth, streamed I/O, sensors, storage, retries and state machine on ESP32|firmware/src, include, platformio.ini, diagram.json|firmware/VERIFICATION.md, firmware/tests/native.cpp|PARTIAL; both builds COMPLETE, interactive/physical runs NOT TESTED|
+|R8|Hardware BOM, compatibility, calibration, enclosure and bench procedure|firmware/HARDWARE.md, cad/|Rendered meshes, hardware verification record|COMPLETE for preliminary handoff; physical fit NOT TESTED|
+|R9|Install, startup, CI, backup and safe restore|scripts, config, .github/workflows/check.yml|clean install, real browser rehearsal, tests/test_live.py|COMPLETE locally; hosted CI NOT TESTED|
+|R10|Research scope, privacy, retention and release evidence|docs/security.md, user-manual.md, release.md|Protected-output tests and role-specific UI review|COMPLETE for prototype documentation|

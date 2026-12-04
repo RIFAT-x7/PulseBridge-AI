@@ -1,9 +1,14 @@
-# Task ownership
-Recovery checkpoint: cardiac acquisition/training/inference artifacts COMPLETE; respiratory real-data path BLOCKED; both firmware builds COMPLETE; interactive Wokwi and physical tests NOT TESTED. The signed-in demo runs locally. Backup restore regression, browser replay, clean-install evidence and release reconciliation are in progress.
-|Area|Directories|Initial status|Next acceptance|
-|---|---|---|---|
-|Service, virtual device and operations|backend, simulator, scripts, config, tests|NOT TESTED|Local end-to-end transfer|
-|Patient and reviewer UI|frontend|NOT TESTED|Build, component and browser tests|
-|Models and datasets|ml|NOT TESTED|Official acquisitions and held-out evaluation|
-|Embedded and handoff|firmware, cad|NOT TESTED|Separate build and simulation evidence|
-|DSP and release|dsp, docs, repository root|NOT TESTED|Numerical tests and reconciliation|
+# Milestones and remaining work
+|Phase|State|Completion evidence or next input|
+|---|---|---|
+|0 · Inspection and planning|COMPLETE|Workstation and tools inspected, main initialized; architecture, requirements and risks recorded.|
+|1 · Backend|COMPLETE for local scope|Persistent SQLite transactions, role and assignment checks, private audio, consent, audit and health.|
+|2 · Virtual stethoscope|COMPLETE|Executable Python capture and real HTTP upload, multiple devices, simulated/replay signals, durable retries and restart tests.|
+|3 · Patient and reviewer interface|COMPLETE for automated scope|Production React build, 10 component tests and 2 real-browser journeys. Human language/accessibility acceptance NOT TESTED.|
+|4 · Datasets and DSP|PARTIAL|Cardiac corpus and DSP verified. Authorized respiratory dataset unavailable.|
+|5 · Real model training|PARTIAL|Cardiac site and encounter candidates trained and evaluated. Real respiratory experiments BLOCKED on archive and official split.|
+|6 · Local inference|COMPLETE for available models|Quality-gated site result protected by reviewer assignment. Lung unavailable; cycle-level inference requires an annotated cycle once weights exist.|
+|7 · Firmware|PARTIAL|Both ESP32 targets and native logic verified. Wokwi interactive execution held local and pending. Physical tests deferred.|
+|8 · Fault and integration testing|COMPLETE for executed software scope|See docs/verification.md, frontend/README.md and firmware/VERIFICATION.md for counts and boundaries.|
+|9 · Operations and evidence|COMPLETE for local workstation|Setup, start/stop, clean install, private backup/restore, troubleshooting, model cards and threat model. Hosted CI NOT TESTED.|
+|10 · Release and handoff|PARTIAL|Local development release and physical handoff delivered; outstanding dataset and simulation gates listed in PROJECT_STATUS.md.|

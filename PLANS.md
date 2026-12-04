@@ -1,5 +1,6 @@
 # Execution plan
 The release candidate target is December 20, 2026. The project deadline is December 31. Evidence determines readiness.
+The December 4 acceptance results for each phase are in TASKS.md. PROJECT_STATUS.md holds the continuation instructions for the blocked respiratory work. The interactive Wokwi check stays local and pending at the user's direction.
 |Phase|Dependency|Work and acceptance|Fallback|
 |---|---|---|---|
 |0 Foundation|Empty workspace|Inspect runtimes, initialize main, record risks, architecture, ownership and traceability.|Use project-local Python and npm tooling.|

@@ -9,3 +9,9 @@
 |Simulator overclaim|Separate compilation, native execution, Wokwi and physical evidence|Build logs and handoff|
 |Resource exhaustion or interruption|Bounded recording duration, persistent spool/jobs, CPU fallback|Fault tests and recovery|
 |Unverified board or clinical deployment|Defer physical GPIO and patient contact until hardware and clinical review|Explicit handoff gates|
+
+## Residual risks at the local release
+- Real respiratory training is blocked by an expired certificate on the organizer's archive. Preserve TLS verification and obtain the authorized archive and split described in ml/DATASETS.md.
+- A managed device can fail before saving its WAV. The software records capture_failed, permits a new capture and avoids showing a saved-offline state. Distinct backend and UI regression checks passed.
+- Timeouts and missing acknowledgments retain queued bytes. Real socket tests exercised cancellation and retry. Physical ESP32 transport and FAT power-loss behavior remain untested.
+- Native-speaker review, human accessibility testing, physical calibration and external clinical validation remain open. There is no verified Bangladesh deployment result.

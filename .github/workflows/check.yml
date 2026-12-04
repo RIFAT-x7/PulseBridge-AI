@@ -1,0 +1,41 @@
+name: Software checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  workflow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '11.25.0'
+      - run: python -m pip install -r config/requirements.lock
+      - run: pnpm --dir frontend install --frozen-lockfile
+      - run: pnpm --dir frontend run build
+      - run: pnpm --dir frontend run test
+      - run: python -m pytest -q tests
+      - run: python firmware/check_native.py
+      - run: pnpm --dir frontend exec playwright install --with-deps chromium
+      - run: python -m scripts.manage start
+      - run: pnpm --dir frontend run test:e2e
+      - if: always()
+        run: python -m scripts.manage stop
+  research-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install numpy==2.2.6 scipy==1.15.3 scikit-learn==1.7.2 pytest==8.4.2
+      - run: python -m pytest -q ml/tests
