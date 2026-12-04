@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "author": "PulseBridge AI",
+  "editor": "wokwi",
+  "parts": [
+    {"type":"board-esp32-s3-devkitc-1","id":"esp","top":0,"left":0,"attrs":{"flashSize":"8"}},
+    {"type":"wokwi-pushbutton","id":"btn","top":-40,"left":226,"attrs":{"color":"green","label":"RECORD"}},
+    {"type":"wokwi-led","id":"led","top":60,"left":210,"attrs":{"color":"green"}},
+    {"type":"wokwi-resistor","id":"r","top":98,"left":176,"attrs":{"value":"330"}},
+    {"type":"wokwi-microsd-card","id":"sd","top":177,"left":194,"attrs":{}}
+  ],
+  "connections":[
+    ["esp:TX","$serialMonitor:RX","",[]], ["esp:RX","$serialMonitor:TX","",[]],
+    ["esp:4","btn:1.l","green",[]], ["btn:2.l","esp:GND.1","black",[]],
+    ["esp:5","r:1","green",[]], ["r:2","led:A","green",[]], ["led:C","esp:GND.1","black",[]],
+    ["esp:10","sd:CS","orange",[]], ["esp:11","sd:DI","blue",[]], ["esp:12","sd:SCK","green",[]],
+    ["esp:13","sd:DO","purple",[]], ["esp:3V3","sd:VCC","red",[]], ["esp:GND.1","sd:GND","black",[]]
+  ]
+}

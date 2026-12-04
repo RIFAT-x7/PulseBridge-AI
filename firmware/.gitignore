@@ -1,0 +1,6 @@
+/device.json
+/sdcard/
+/build/
+/.pio/
+*.bin
+*.elf

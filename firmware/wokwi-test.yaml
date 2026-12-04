@@ -1,0 +1,15 @@
+name: Offline synthetic capture
+version: 1
+author: PulseBridge AI
+steps:
+  - wait-serial: "SIMULATED offline exercise; press RECORD"
+  - set-control:
+      part-id: btn
+      name: pressed
+      value: 1
+  - wait-serial: "state capturing"
+  - set-control:
+      part-id: btn
+      name: pressed
+      value: 0
+  - wait-serial: "state queued"
