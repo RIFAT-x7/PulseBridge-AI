@@ -85,6 +85,7 @@ class Worker:
                 return False
             c.exec_driver_sql("UPDATE captures SET state='running' WHERE exam_id=?",(row["id"],))
         exam = row["id"]
+        folder = None
         try:
             folder = capture(self.store.root/"queue",exam,row["mode"],row["duration"],device=row["device_id"])
             if not row["offline"]:
@@ -98,6 +99,11 @@ class Worker:
         except Exception as exc:
             log.warning("capture_retry type=%s",type(exc).__name__)
             with self.store.transaction(True) as c:
+                if folder is None:
+                    c.exec_driver_sql("UPDATE captures SET state='failed' WHERE exam_id=? AND state='running'",(exam,))
+                    c.exec_driver_sql("UPDATE exams SET status='capture_failed' WHERE id=? AND status='capturing'",(exam,))
+                    audit(c,exam,"simulator","capture_failed")
+                    return True
                 tries = row["attempts"] + 1
                 c.exec_driver_sql("UPDATE captures SET state=?,attempts=?,next_try=? WHERE exam_id=?",
                                   ("pending" if tries < 6 else "offline",tries,int(time.time())+min(60,2**tries),exam))

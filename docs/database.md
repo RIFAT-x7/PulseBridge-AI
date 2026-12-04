@@ -5,7 +5,7 @@ Migrations in `backend/schema` run in numeric order within a transaction. SQLite
 |---|---|
 |users, sessions, login_limits|Synthetic identity and role, Argon2id password hash, digest of expiring random session token, database-backed login window|
 |consents|User, research-consent version and acceptance time|
-|devices|Owner, source, credential digest, active flag and locally managed capture flag|
+|devices|Owner, source, credential digest, active and locally managed flags, and last successful device poll time|
 |exams|Patient, assigned reviewer, device, placement, mode, expected duration and state|
 |recordings|One UUID and digest per examination, byte count, optional explicitly simulated PPG estimate|
 |jobs, captures|Durable analysis and virtual-device tasks, retry counts and recovery state|

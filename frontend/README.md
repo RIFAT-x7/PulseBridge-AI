@@ -22,7 +22,7 @@ For development start the backend, then run `pnpm run dev`. Open `http://127.0.0
 3. Create the examination and choose **Start simulated capture**. For the offline scenario first check **Simulate an offline capture**. Once **Saved offline** appears, refresh the page and choose **Reconnect and upload**. The device retains its queued audio across the reload.
 4. Sign in as the assigned reviewer in a separate browser profile. Open the session, switch the signal view, seek within the recording and change the playback source. Research analysis shows the model outcome or its unavailable/abstained status and available pulse measurements.
 5. Submit written feedback and optionally request a repeat. The participant can read the review in session history. A repeat uses a new examination.
-6. To upload an authorized research WAV select the manual importer and configure the matching duration. Choose the original mono PCM16 16 kHz file. External virtual, Wokwi and hardware devices send recordings through their assigned device API. Registration confirms enrollment. A successful upload confirms communication for that recording.
+6. To upload an authorized research WAV select the manual importer and configure the matching duration. Choose the original mono PCM16 16 kHz file. External virtual, Wokwi and hardware devices send recordings through their assigned device API. Local managed devices and the importer display **Available locally**. An external device displays **Seen within 30 seconds** after recent authenticated contact, or **Offline** when contact is absent or stale. Revoked devices display **Access revoked**.
 
 Visible session data refreshes every three seconds. Capture progress follows server state. Accelerated capture can finish between two refreshes. The canvas uses the analysis preview and playback time. Click the chart or use the keyboard-accessible seek control.
 
@@ -31,7 +31,7 @@ Visible session data refreshes every three seconds. Capture progress follows ser
 | Check | Evidence on December 4, 2026 |
 |---|---|
 | Type check and production bundle | COMPLETE. TypeScript and Vite 6.4.6 built the production assets. |
-| Component and presentation tests | COMPLETE. 8/8 passed under Vitest, covering consent, role-specific output, quality flags, placement sites, empty states and language labels. |
+| Component and presentation tests | COMPLETE. 10/10 passed under Vitest, covering consent, role-specific output, quality flags, placement sites, empty states, bilingual device connection states and the capture-failure retry control. |
 | Desktop browser journey | COMPLETE. Playwright drove headless Edge against the running API. It created a 20-second virtual heart recording, observed the quality result and reviewer charts, played filtered audio, downloaded a summary and verified repeat feedback on the participant screen. |
 | Mobile browser journey | COMPLETE. A 360 px Edge viewport preserved Bangla across reload, created a 30-second lung capture, recovered the saved offline recording after reload, reached review-ready status, switched language on the session detail and signed out. The page fit the viewport. |
 | Assistive technology and translation acceptance | NOT TESTED. Human screen-reader testing and native-speaker acceptance remain open. |
@@ -50,6 +50,7 @@ The suite selects the standard Windows Edge installation when present. Set `PULS
 - **Connection error on sign-in.** Check API health, the loopback port and the development proxy. Retry from the sign-in page.
 - **Device already has an open examination.** Open that session in History and complete its capture/upload, or select another registered device.
 - **External device awaiting upload.** Use its capture control or CLI. The in-app capture button controls the managed simulator.
+- **Capture failed.** The device could not save a complete recording. After resolving the capture or storage issue, choose **Retry capture**. A queued recording displays **Saved offline** and can be uploaded with **Reconnect and upload**.
 - **Model unavailable or abstained.** Review the classifier status and its reason in the reviewer view. A missing artifact, incompatible input or poor recording can prevent a result.
 - **Edge closes at startup in a restricted environment.** Run the suite in an authorized local desktop environment with headless browser execution available.
 

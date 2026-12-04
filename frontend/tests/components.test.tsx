@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest'
 import { renderToStaticMarkup as render } from 'react-dom/server'
 import { Consent, NewExam } from '../src/Patient'
 import { Placement } from '../src/illustrations'
-import { SessionList } from '../src/Dashboard'
+import Dashboard, { SessionList } from '../src/Dashboard'
 import SessionDetail, { Quality } from '../src/SessionDetail'
-import { siteName, statusLabel, type Exam, type Txt } from '../src/types'
+import { siteName, statusLabel, type Device, type Exam, type Txt } from '../src/types'
 
 const en: Txt = (a) => a,
   bn: Txt = (_, b) => b
@@ -34,13 +34,13 @@ const exam: Exam = {
     inference: { status: 'abstained', reason: 'poor_quality' },
   },
 }
-const show = (reviewer: boolean) =>
+const show = (reviewer: boolean, session: Exam = exam, t: Txt = en) =>
   render(
     <SessionDetail
-      exam={exam}
-      exams={[exam]}
+      exam={session}
+      exams={[session]}
       reviewer={reviewer}
-      t={en}
+      t={t}
       lang="en"
       back={() => {}}
       open={() => {}}
@@ -48,6 +48,63 @@ const show = (reviewer: boolean) =>
     />,
   )
 describe('research workspace', () => {
+  it('shows authenticated device connection states in English and Bangla', () => {
+    const states = ['local', 'recent', 'offline', 'revoked'] as const
+    const devices: Device[] = states.map((connection, i) => ({
+      id: String(i),
+      name: 'Demo ' + i,
+      source: 'virtual',
+      active: connection !== 'revoked',
+      connection,
+    }))
+    const dashboard = (t: Txt) =>
+      render(
+        <Dashboard
+          exams={[]}
+          devices={devices}
+          reviewer={false}
+          t={t}
+          lang="en"
+          open={() => {}}
+          start={() => {}}
+          history={() => {}}
+          showHistory={false}
+        />,
+      )
+    const english = dashboard(en),
+      bangla = dashboard(bn)
+    for (const label of [
+      'Available locally',
+      'Seen within 30 seconds',
+      'Offline',
+      'Access revoked',
+    ])
+      expect(english).toContain(label)
+    for (const label of [
+      'স্থানীয়ভাবে উপলব্ধ',
+      'গত ৩০ সেকেন্ডে সংযুক্ত ছিল',
+      'অফলাইন',
+      'অনুমতি বাতিল',
+    ])
+      expect(bangla).toContain(label)
+  })
+  it('offers recapture only when capture failed without saving audio', () => {
+    const session = {
+      ...exam,
+      managed: true,
+      status: 'capture_failed',
+      recording_id: null,
+      analysis: null,
+      reviews: [],
+    }
+    const out = show(false, session)
+    expect(out).toContain('Retry capture')
+    expect(out).toContain('could not save the recording')
+    expect(out).not.toContain('Reconnect and upload')
+    expect(show(false, session, bn)).toContain('আবার রেকর্ড করুন')
+    expect(show(true, session)).not.toContain('Retry capture')
+    expect(show(false, { ...session, status: 'offline' })).toContain('Reconnect and upload')
+  })
   it('requires explicit consent before enabling confirmation', () => {
     const out = render(<Consent t={en} confirmed={async () => {}} />)
     expect(out).toMatch(/<button[^>]*disabled/)

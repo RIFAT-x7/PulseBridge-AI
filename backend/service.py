@@ -1,4 +1,5 @@
 import hashlib
+import errno
 import json
 import math
 import secrets
@@ -118,7 +119,12 @@ def accept(store,c,device,eid,rid,data,checksum,ppg=None):
             fail(422,str(exc))
         if ppg is not None and (device["source"]!="virtual" or not math.isfinite(ppg) or not 35 <= ppg <= 190):
             fail(422,"Unsupported simulated pulse measurement")
-        atomic(store.media(rid,"original"),data)
+        try:
+            atomic(store.media(rid,"original"),data)
+        except OSError as exc:
+            if exc.errno == errno.ENOSPC:
+                fail(507,"Insufficient space to store this recording")
+            raise
         c.exec_driver_sql("INSERT INTO recordings(id,exam_id,sha256,created_at,bytes,simulated_ppg_bpm) VALUES(?,?,?,?,?,?)",
                           (rid,eid,actual,utc(),len(data),ppg))
         c.exec_driver_sql("INSERT INTO jobs(exam_id,state) VALUES(?,'pending')",(eid,))

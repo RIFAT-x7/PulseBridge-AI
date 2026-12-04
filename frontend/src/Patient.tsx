@@ -3,6 +3,7 @@ import { ArrowRight, Check, HeartPulse, Link2, ShieldCheck, Wind } from 'lucide-
 import { api } from './api'
 import { Placement } from './illustrations'
 import {
+  connectionLabel,
   isVirtual,
   isManual,
   locations,
@@ -183,7 +184,7 @@ export function NewExam({
               )}
               {active.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.name}
+                  {d.name} · {connectionLabel(d, t)}
                 </option>
               ))}
             </select>

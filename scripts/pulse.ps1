@@ -39,11 +39,7 @@ try {
         } finally { Pop-Location }
         & $python -m scripts.manage seed
     } elseif ($Action -eq 'test') {
-        & $python -m pytest -q tests
-        if ($LASTEXITCODE) { exit $LASTEXITCODE }
-        pnpm --dir frontend run test
-        if ($LASTEXITCODE) { exit $LASTEXITCODE }
-        & $python firmware/check_native.py
+        & $python -m scripts.verify @Options
     } elseif ($Action -eq 'device') {
         & $python -m simulator.device @Options
     } elseif ($Action -eq 'firmware') {

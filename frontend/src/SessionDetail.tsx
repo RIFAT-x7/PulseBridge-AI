@@ -110,6 +110,7 @@ export default function SessionDetail({
     !exam.recording_id &&
     ['awaiting_upload', 'awaiting_recording', 'created', 'pending'].includes(exam.status)
   const saved = ['offline', 'queued_offline'].includes(exam.status)
+  const failedCapture = !exam.recording_id && exam.status === 'capture_failed'
   const previous = exams
     .filter(
       (e) =>
@@ -180,32 +181,45 @@ export default function SessionDetail({
                 </div>
               )}
             </dl>
-            {!reviewer && noCapture && exam.managed && exam.source === 'virtual' && (
-              <div className="action-block">
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={offline}
-                    onChange={(e) => setOffline(e.target.checked)}
-                  />
-                  {t('Simulate an offline capture', 'অফলাইন রেকর্ডিং অনুকরণ করুন')}
-                </label>
-                <button
-                  className="button primary"
-                  disabled={!!working}
-                  onClick={() =>
-                    act('capture', () =>
-                      api('/exams/' + exam.id + '/simulate', 'POST', { offline }),
-                    )
-                  }
-                >
-                  <FileAudio size={16} />
-                  {working === 'capture'
-                    ? t('Capturing…', 'রেকর্ড হচ্ছে…')
-                    : t('Start simulated capture', 'সিমুলেটেড রেকর্ডিং শুরু করুন')}
-                </button>
-              </div>
+            {failedCapture && (
+              <p className="error" role="status">
+                {t(
+                  'The device could not save the recording. The offline queue has no audio for this session.',
+                  'ডিভাইসটি রেকর্ডিং সংরক্ষণ করতে পারেনি। এই সেশনের কোনো অডিও অফলাইন সারিতে নেই।',
+                )}
+              </p>
             )}
+            {!reviewer &&
+              (noCapture || failedCapture) &&
+              exam.managed &&
+              exam.source === 'virtual' && (
+                <div className="action-block">
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={offline}
+                      onChange={(e) => setOffline(e.target.checked)}
+                    />
+                    {t('Simulate an offline capture', 'অফলাইন রেকর্ডিং অনুকরণ করুন')}
+                  </label>
+                  <button
+                    className="button primary"
+                    disabled={!!working}
+                    onClick={() =>
+                      act('capture', () =>
+                        api('/exams/' + exam.id + '/simulate', 'POST', { offline }),
+                      )
+                    }
+                  >
+                    <FileAudio size={16} />
+                    {working === 'capture'
+                      ? t('Capturing…', 'রেকর্ড হচ্ছে…')
+                      : failedCapture
+                        ? t('Retry capture', 'আবার রেকর্ড করুন')
+                        : t('Start simulated capture', 'সিমুলেটেড রেকর্ডিং শুরু করুন')}
+                  </button>
+                </div>
+              )}
             {!reviewer &&
               noCapture &&
               !isManual(exam.source) &&

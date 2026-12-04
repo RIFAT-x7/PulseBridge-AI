@@ -42,6 +42,15 @@ def test_device_restart_lost_ack_network_recovery_and_snapshot(tmp_path):
             spec={"device_id":device,"mode":"heart","site":"MV","duration":20}
             eid=patient.post("exams",json=spec).json()["id"]
             folder=capture(tmp_path/"virtual",eid,"heart",20,device=device)
+            pending=json.loads((folder/"pending.json").read_text())
+            def interrupted():
+                yield (folder/"original.wav").read_bytes()[:8192]
+                time.sleep(.1)
+                raise OSError("Test client cancelled its recording transfer")
+            headers={"Authorization":"Bearer "+key,"Content-Type":"audio/wav","X-Content-SHA256":pending["sha256"]}
+            with pytest.raises(OSError,match="cancelled"):
+                patient.put(f"exams/{eid}/recordings/{pending['recording_id']}",content=interrupted(),headers=headers)
+            assert patient.get("exams/"+eid).json()["recording_id"] is None
             stop(root)
             with pytest.raises(httpx.TransportError):
                 upload(folder,url,key)

@@ -117,7 +117,7 @@ def capture(queue, exam, mode, duration, *, device, bpm=72, fault=None, replay=N
     return folder
 
 
-def upload(folder, base, key, *, lost_ack=False):
+def upload(folder, base, key, *, lost_ack=False, timeout=15):
     folder = Path(folder)
     path = folder / "pending.json"
     if not path.exists():
@@ -128,7 +128,7 @@ def upload(folder, base, key, *, lost_ack=False):
         raise ValueError("Queued file checksum mismatch")
     url = f"{endpoint(base)}/api/v1/exams/{meta['exam_id']}/recordings/{meta['recording_id']}"
     response = httpx.put(url, content=data, headers={"Authorization":f"Bearer {key}","Content-Type":"audio/wav",
-                         "X-Content-SHA256":meta["sha256"],"X-Simulated-PPG-BPM":str(meta["simulated_ppg_bpm"])}, timeout=15,trust_env=False)
+                         "X-Content-SHA256":meta["sha256"],"X-Simulated-PPG-BPM":str(meta["simulated_ppg_bpm"])}, timeout=timeout,trust_env=False)
     response.raise_for_status()
     ack = response.json()
     if lost_ack:

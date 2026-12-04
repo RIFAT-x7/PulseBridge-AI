@@ -12,6 +12,7 @@ export interface Device {
   name: string
   source: string
   active: boolean
+  connection?: 'local' | 'recent' | 'offline' | 'revoked'
   managed?: boolean
 }
 export interface Analysis {
@@ -62,10 +63,24 @@ export function siteName(mode: Mode, id: string, t: Txt) {
 }
 export const modeLabel = (mode: Mode, t: Txt) =>
   mode === 'heart' ? t('Heart', 'হৃৎপিণ্ড') : t('Lung', 'ফুসফুস')
+export function connectionLabel(device: Device, t: Txt) {
+  if (!device.active || device.connection === 'revoked') return t('Access revoked', 'অনুমতি বাতিল')
+  switch (device.connection) {
+    case 'local':
+      return t('Available locally', 'স্থানীয়ভাবে উপলব্ধ')
+    case 'recent':
+      return t('Seen within 30 seconds', 'গত ৩০ সেকেন্ডে সংযুক্ত ছিল')
+    case 'offline':
+      return t('Offline', 'অফলাইন')
+    default:
+      return t('Connection unknown', 'সংযোগের অবস্থা অজানা')
+  }
+}
 export function statusLabel(status: string, t: Txt) {
   const terms: Record<string, [string, string]> = {
     awaiting_upload: ['Awaiting upload', 'আপলোডের অপেক্ষায়'],
     capturing: ['Capturing', 'রেকর্ড হচ্ছে'],
+    capture_failed: ['Capture failed', 'রেকর্ডিং ব্যর্থ হয়েছে'],
     cancelled: ['Cancelled', 'বাতিল'],
     analysis_failed: ['Analysis failed', 'বিশ্লেষণ ব্যর্থ হয়েছে'],
     created: ['Awaiting capture', 'রেকর্ডের অপেক্ষায়'],

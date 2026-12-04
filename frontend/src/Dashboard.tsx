@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import {
+  connectionLabel,
   dateLabel,
   modeLabel,
   siteName,
@@ -223,8 +224,10 @@ export default function Dashboard({
                   <strong>{d.name}</strong>
                   <small>{sourceLabel(d.source, t)}</small>
                 </div>
-                <span className={'badge ' + (!d.active ? 'inactive' : '')}>
-                  {d.active ? t('Registered', 'নিবন্ধিত') : t('Revoked', 'বাতিল')}
+                <span
+                  className={'badge ' + (!d.active || d.connection === 'offline' ? 'inactive' : '')}
+                >
+                  {connectionLabel(d, t)}
                 </span>
               </div>
             ))

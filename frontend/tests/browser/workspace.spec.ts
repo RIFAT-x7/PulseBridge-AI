@@ -50,6 +50,7 @@ test('online cardiac capture, waveform, filtered playback, research export and r
   browser,
 }) => {
   await signIn(page, 'patient')
+  await expect(page.getByText('Available locally', { exact: true }).first()).toBeVisible()
   const url = await createCapture(page, false)
   const reviewer = await browser.newPage({ baseURL: new URL(url).origin })
   try {

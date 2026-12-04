@@ -1,16 +1,18 @@
 """Run one local API process per storage directory via scripts/manage.py."""
 from contextlib import asynccontextmanager
 import hashlib
+from html import escape
 import json
 import os
 from pathlib import Path
 import re
 import secrets
+import time
 import uuid
 from typing import Literal
 
 from fastapi import FastAPI, Request, Response, Query
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -23,6 +25,10 @@ from backend.service import (CONSENT_VERSION, COOKIE, accept, device_identity, e
                              fail, identity, login, presentation)
 from backend.store import ROOT, Store, audit, digest, many, one, uid, utc
 from dsp.audio import MAX_WAV
+
+WAV_BODY = {"required":True,"content":{"audio/wav":{"schema":{"type":"string","format":"binary"}}}}
+CHECKSUM_HEADER = {"name":"X-Content-SHA256","in":"header","required":True,
+                   "schema":{"type":"string","pattern":"^[A-Fa-f0-9]{64}$"}}
 
 
 def create_app(root=None, base=None, *, demo=False, background=True):
@@ -53,7 +59,7 @@ def create_app(root=None, base=None, *, demo=False, background=True):
                 store.engine.dispose()
 
     app = FastAPI(title="PulseBridge AI Research API",version="0.1.0",lifespan=lifespan,
-                  docs_url=None if secure else "/docs",redoc_url=None,openapi_url=None if secure else "/openapi.json")
+                  docs_url=None,redoc_url=None,openapi_url=None if secure else "/openapi.json")
     from urllib.parse import urlsplit
     host = urlsplit(base).hostname
     app.add_middleware(TrustedHostMiddleware,allowed_hosts=list({host,"localhost","127.0.0.1","[::1]"}))
@@ -91,6 +97,19 @@ def create_app(root=None, base=None, *, demo=False, background=True):
 
     p = "/api/v1"
 
+    if not secure:
+        @app.get("/docs",include_in_schema=False,response_class=HTMLResponse)
+        def offline_reference():
+            rows = []
+            for path, operations in app.openapi()["paths"].items():
+                for method, details in operations.items():
+                    rows.append(f"<tr><td>{escape(method.upper())}</td><td><code>{escape(path)}</code></td>"
+                                f"<td>{escape(details.get('summary',''))}</td></tr>")
+            return ("<!doctype html><html lang='en'><meta charset='utf-8'><title>PulseBridge API</title>"
+                    "<main><h1>PulseBridge local API</h1><p><a href='/openapi.json'>OpenAPI schema</a></p>"
+                    "<table><thead><tr><th>Method</th><th>Route</th><th>Operation</th></tr></thead><tbody>"
+                    + "".join(rows) + "</tbody></table></main></html>")
+
     @app.get(p+"/health")
     def health():
         with store.transaction() as c:
@@ -126,10 +145,18 @@ def create_app(root=None, base=None, *, demo=False, background=True):
     def devices(request:Request):
         with store.transaction() as c:
             user = identity(c,request,"patient")
-            rows = many(c,"SELECT id,name,source,active,managed FROM devices WHERE owner=? ORDER BY name",(user["id"],))
+            rows = many(c,"SELECT id,name,source,active,managed,last_seen FROM devices WHERE owner=? ORDER BY name",(user["id"],))
             for row in rows:
                 row["active"] = bool(row["active"])
                 row["managed"] = bool(row["managed"])
+                if not row["active"]:
+                    row["connection"] = "revoked"
+                elif row["managed"] or row["source"] == "manual":
+                    row["connection"] = "local"
+                elif row["last_seen"] and time.time() - row["last_seen"] < 30:
+                    row["connection"] = "recent"
+                else:
+                    row["connection"] = "offline"
             return rows
 
     @app.post(p+"/devices",status_code=201)
@@ -150,14 +177,15 @@ def create_app(root=None, base=None, *, demo=False, background=True):
             if not c.exec_driver_sql("UPDATE devices SET active=0 WHERE id=? AND owner=?",(str(device_id),user["id"])).rowcount:
                 fail(404,"Device unavailable")
             c.exec_driver_sql("UPDATE captures SET state='cancelled' WHERE exam_id IN (SELECT id FROM exams WHERE device_id=?)",(str(device_id),))
-            c.exec_driver_sql("UPDATE exams SET status='cancelled' WHERE device_id=? AND status IN ('capturing','awaiting_upload','offline')",(str(device_id),))
+            c.exec_driver_sql("UPDATE exams SET status='cancelled' WHERE device_id=? AND status IN ('capturing','awaiting_upload','offline','capture_failed')",(str(device_id),))
             audit(c,None,user["id"],"device_revoked")
             return {"status":"revoked"}
 
     @app.get(p+"/device/assignment")
     def assignment(request:Request):
-        with store.transaction() as c:
+        with store.transaction(True) as c:
             device = device_identity(c,request)
+            c.exec_driver_sql("UPDATE devices SET last_seen=? WHERE id=?",(int(time.time()),device["id"]))
             return {"exam":one(c,"""SELECT id,mode,duration,site FROM exams WHERE device_id=?
                 AND status IN ('awaiting_upload','capturing','offline')""",(device["id"],))}
 
@@ -203,9 +231,10 @@ def create_app(root=None, base=None, *, demo=False, background=True):
             exam = exam_for(c,user,eid)
             keys = store.root / "device-keys.json"
             managed = keys.is_file() and exam["device_id"] in json.loads(keys.read_text())
-            if not demo or exam["source"]!="virtual" or not managed or exam["status"]!="awaiting_upload":
+            if not demo or exam["source"]!="virtual" or not managed or exam["status"] not in {"awaiting_upload","capture_failed"}:
                 fail(409,"Capture is unavailable for this device or exam")
-            c.exec_driver_sql("INSERT INTO captures(exam_id,offline,state) VALUES(?,?,'pending')",(str(eid),int(body.offline)))
+            c.exec_driver_sql("""INSERT INTO captures(exam_id,offline,state) VALUES(?,?,'pending')
+                ON CONFLICT(exam_id) DO UPDATE SET offline=excluded.offline,state='pending',attempts=0,next_try=0""",(str(eid),int(body.offline)))
             c.exec_driver_sql("UPDATE exams SET status='capturing' WHERE id=?",(str(eid),))
             audit(c,str(eid),user["id"],"capture_started")
         worker.wake.set()
@@ -234,7 +263,7 @@ def create_app(root=None, base=None, *, demo=False, background=True):
             data.extend(chunk)
         return bytes(data)
 
-    @app.put(p+"/exams/{eid}/recordings/{rid}")
+    @app.put(p+"/exams/{eid}/recordings/{rid}",openapi_extra={"requestBody":WAV_BODY,"parameters":[CHECKSUM_HEADER]})
     async def put(eid:uuid.UUID,rid:uuid.UUID,request:Request):
         with store.transaction() as c:
             device_identity(c,request)
@@ -254,7 +283,7 @@ def create_app(root=None, base=None, *, demo=False, background=True):
         worker.wake.set()
         return ack
 
-    @app.put(p+"/exams/{eid}/import")
+    @app.put(p+"/exams/{eid}/import",openapi_extra={"requestBody":WAV_BODY})
     async def manual_import(eid:uuid.UUID,request:Request):
         with store.transaction() as c:
             user = identity(c,request,"patient")
@@ -313,6 +342,16 @@ def create_app(root=None, base=None, *, demo=False, background=True):
     dist = ROOT/"frontend/dist"
     if (dist/"index.html").is_file():
         app.mount("/",StaticFiles(directory=dist,html=True),name="application")
+    schema = app.openapi()
+    schema["components"]["securitySchemes"] = {
+        "browserSession":{"type":"apiKey","in":"cookie","name":COOKIE},
+        "deviceToken":{"type":"http","scheme":"bearer"},
+    }
+    schema["security"] = [{"browserSession":[]}]
+    for path, method in [(p+"/auth/login","post"),(p+"/health","get")]:
+        schema["paths"][path][method]["security"] = []
+    for path, method in [(p+"/device/assignment","get"),(p+"/exams/{eid}/recordings/{rid}","put")]:
+        schema["paths"][path][method]["security"] = [{"deviceToken":[]}]
     return app
 
 
