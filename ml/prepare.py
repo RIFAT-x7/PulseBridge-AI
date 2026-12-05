@@ -3,10 +3,9 @@ import argparse
 import csv
 import json
 from collections import Counter, defaultdict
-from pathlib import Path
 import numpy as np
 from sklearn.model_selection import StratifiedGroupKFold, GroupShuffleSplit
-from .acquire import DATA, SPLIT_SHA256, digest, verify_circor
+from .acquire import DATA, SPLIT_SHA256, digest, parse_lung_split, verify_circor
 from .features import load, image_for
 from .runtime import CLASSES
 
@@ -130,16 +129,8 @@ def separate_official_overlap(rows):
 
 
 def prepare_lung(root, inventory):
-    assignments = {}
     split_path = root / "ICBHI_challenge_train_test.txt"
-    for line in split_path.read_text(encoding="utf-8-sig").splitlines():
-        if not line.strip():
-            continue
-        recording, part = line.split()
-        recording = Path(recording).stem
-        if part.lower() not in ("train", "test") or recording in assignments:
-            raise ValueError("Unrecognized or duplicated official split entry")
-        assignments[recording] = part.lower()
+    assignments = parse_lung_split(split_path.read_text(encoding="utf-8-sig"))
     paths = sorted(root.rglob("*.wav"))
     if {p.stem for p in paths} != set(assignments) or len(paths) != len(assignments):
         raise ValueError("Recording inventory differs from official split")

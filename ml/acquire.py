@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import ssl
+import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -26,6 +27,60 @@ CIRCOR_SUMS_HASH = "9724d3f0fc2fb65edfa29fe22ea7a9f3aceda96d5fd94b649ff8e52b53b2
 def digest(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def parse_lung_split(text):
+    assignments = {}
+    for line in text.splitlines():
+        if line.strip():
+            recording, part = line.split()
+            stem = PurePosixPath(recording).stem
+            if part.lower() not in ("train", "test") or stem in assignments:
+                raise ValueError("Unrecognized or duplicated official split entry")
+            assignments[stem] = part.lower()
+    if not assignments:
+        raise ValueError("Empty respiratory split")
+    return assignments
+
+
+def preflight_lung_import(archive, split):
+    """Check the pinned split, exact WAV stems and companion paths before unpacking."""
+    with zipfile.ZipFile(archive) as bundle:
+        files = [PurePosixPath(i.filename) for i in bundle.infolist() if not i.is_dir()]
+        if len(files) != len(set(files)):
+            raise ValueError("Duplicated respiratory archive member")
+        names = set(files)
+        bundled = PurePosixPath(split.name)
+        if bundled in names:
+            split_bytes = bundle.read(str(bundled))
+            split_source = "bundled, matched organizer snapshot"
+            if hashlib.sha256(split_bytes).hexdigest() != SPLIT_SHA256:
+                raise ValueError("Archive split disagrees with the separate organizer split")
+        if split.exists() or bundled not in names:
+            split_source = "locally supplied, matched organizer snapshot"
+            if not split.exists():
+                split.parent.mkdir(parents=True, exist_ok=True)
+                with tempfile.TemporaryDirectory(dir=split.parent) as directory:
+                    candidate = Path(directory) / split.name
+                    download(LUNG_SPLIT, candidate)
+                    if digest(candidate) != SPLIT_SHA256:
+                        raise ValueError("Downloaded split differs from the verified organizer snapshot")
+                    os.replace(candidate, split)
+                split_source = LUNG_SPLIT
+            split_bytes = split.read_bytes()
+        if hashlib.sha256(split_bytes).hexdigest() != SPLIT_SHA256:
+            raise ValueError("Existing split differs from the verified organizer snapshot; reconcile before import")
+        assignments = parse_lung_split(split_bytes.decode("utf-8-sig"))
+        wavs = [p for p in files if p.suffix.lower() == ".wav"]
+        stems = {p.stem for p in wavs}
+        if len(wavs) != len(stems) or stems != assignments.keys():
+            raise ValueError(f"Recording inventory differs from official split before extraction "
+                             f"({len(stems - assignments.keys())} archive-only, "
+                             f"{len(assignments.keys() - stems)} split-only, "
+                             f"{len(wavs) - len(stems)} duplicate stems)")
+        if any(p.with_suffix(".txt") not in names for p in wavs):
+            raise ValueError("Missing sibling cycle annotation before extraction")
+        return split_source
 
 
 def download(url, path):
@@ -115,6 +170,8 @@ def acquire(mode, archive_origin=None, split_origin=None):
     download(url, archive)
     archive_hash = digest(archive)
     origin = url
+    destination = DATA / name
+    split = destination / "ICBHI_challenge_train_test.txt"
     if mode == "lung":
         receipt_path = folder / "icbhi-origin.json"
         receipt = json.loads(receipt_path.read_text(encoding="utf8")) if receipt_path.is_file() else saved
@@ -130,13 +187,10 @@ def acquire(mode, archive_origin=None, split_origin=None):
             with archive.open("rb") as stream:
                 if hashlib.file_digest(stream,"md5").hexdigest() != DATAVERSE_MD5:
                     raise ValueError("Archive checksum differs from Harvard Dataverse V1")
+        verified_split_source = preflight_lung_import(archive, split)
         tmp = receipt_path.with_suffix(".tmp")
         tmp.write_text(json.dumps({"source":origin,"archive_sha256":archive_hash}),encoding="utf8")
         os.replace(tmp,receipt_path)
-    destination = DATA / name
-    split = destination / "ICBHI_challenge_train_test.txt"
-    if mode == "lung" and split.exists() and digest(split) != SPLIT_SHA256:
-        raise ValueError("Existing split differs from the verified organizer snapshot; reconcile before import")
     unpack(archive, destination, external_split=split if mode=="lung" else None)
     if mode == "heart":
         checks = folder / "circor-SHA256SUMS.txt"
@@ -144,14 +198,12 @@ def acquire(mode, archive_origin=None, split_origin=None):
         files = verify_circor(destination, checks)
         integrity = "publisher-sha256"
     else:
-        local_split = split.exists()
-        download(LUNG_SPLIT, split)
         split_hash = digest(split)
         if split_hash != SPLIT_SHA256:
             raise ValueError("Split bytes differ from the verified organizer snapshot; reconcile before training")
         if not split_origin:
             split_origin = saved.get("split_source") if saved.get("split_sha256")==split_hash else None
-        split_origin = split_origin or ("locally supplied, matched organizer snapshot" if local_split else LUNG_SPLIT)
+        split_origin = split_origin or verified_split_source
         with zipfile.ZipFile(archive) as bundle:
             members = {PurePosixPath(i.filename).as_posix() for i in bundle.infolist() if not i.is_dir()}
         files = {f.relative_to(destination).as_posix(): digest(f) for f in destination.rglob("*") if f.is_file()}

@@ -1,3 +1,4 @@
+import hashlib
 import json
 import zipfile
 import numpy as np
@@ -30,7 +31,8 @@ def test_local_lung_import_preserves_archive_and_split_provenance(tmp_path,monke
     folder=tmp_path/"downloads"
     folder.mkdir()
     with zipfile.ZipFile(folder/"icbhi.zip","w") as z:
-        z.writestr("fixture/readme.txt","synthetic provenance test")
+        z.writestr("fixture/synthetic.wav", b"fixture")
+        z.writestr("fixture/synthetic.txt", "0 1 0 0")
     raw=tmp_path/"icbhi"
     raw.mkdir()
     split=raw/"ICBHI_challenge_train_test.txt"
@@ -55,6 +57,58 @@ def test_local_lung_import_preserves_archive_and_split_provenance(tmp_path,monke
     with pytest.raises(ValueError,match="Archive split disagrees"):
         acquire.acquire("lung","authorized offline fixture")
     assert split.read_text()=="synthetic train"
+
+
+@pytest.mark.parametrize(("members", "reason"), [
+    (["fixture/synthetic_LittC2SE.wav", "fixture/synthetic_LittC2SE.txt"], "1 archive-only, 1 split-only"),
+    (["fixture/synthetic_Meditron.wav", "other/synthetic_Meditron.txt"], "Missing sibling"),
+    (["a/synthetic_Meditron.wav", "b/synthetic_Meditron.wav"], "1 duplicate stems"),
+])
+def test_lung_import_stops_before_first_member(tmp_path, monkeypatch, members, reason):
+    from ml import acquire
+    monkeypatch.setattr(acquire, "DATA", tmp_path)
+    downloads = tmp_path / "downloads"
+    downloads.mkdir()
+    raw = tmp_path / "icbhi"
+    raw.mkdir()
+    split = raw / "ICBHI_challenge_train_test.txt"
+    split.write_bytes(b"synthetic_Meditron train")
+    monkeypatch.setattr(acquire, "SPLIT_SHA256", digest(split))
+    with zipfile.ZipFile(downloads / "icbhi.zip", "w") as bundle:
+        bundle.writestr("first.txt", "sentinel")
+        for member in members:
+            bundle.writestr(member, b"fixture")
+    with pytest.raises(ValueError, match=reason):
+        acquire.acquire("lung", "authorized offline fixture")
+    assert list(raw.iterdir()) == [split]
+    assert not (downloads / "icbhi-origin.json").exists()
+    assert not (tmp_path / "icbhi-integrity.json").exists()
+
+
+@pytest.mark.parametrize("bundled", [True, False])
+def test_lung_import_with_no_external_split(tmp_path, monkeypatch, bundled):
+    from ml import acquire
+    monkeypatch.setattr(acquire, "DATA", tmp_path)
+    downloads = tmp_path / "downloads"
+    downloads.mkdir()
+    split_bytes = b"synthetic train"
+    split_name = "ICBHI_challenge_train_test.txt"
+    with zipfile.ZipFile(downloads / "icbhi.zip", "w") as bundle:
+        bundle.writestr("synthetic.wav", b"fixture")
+        bundle.writestr("synthetic.txt", "0 1 0 0")
+        if bundled:
+            bundle.writestr(split_name, split_bytes)
+    def offline_download(url, path):
+        if path.exists():
+            return
+        assert not bundled and url == acquire.LUNG_SPLIT
+        path.write_bytes(split_bytes)
+    monkeypatch.setattr(acquire, "SPLIT_SHA256", hashlib.sha256(split_bytes).hexdigest())
+    monkeypatch.setattr(acquire, "download", offline_download)
+    acquire.acquire("lung", "authorized offline fixture")
+    record = json.loads((tmp_path / "icbhi-integrity.json").read_text())
+    assert record["split_source"] == ("bundled, matched organizer snapshot" if bundled else acquire.LUNG_SPLIT)
+    assert (tmp_path / "icbhi" / split_name).read_bytes() == split_bytes
 
 
 def test_real_lung_training_requires_intact_preparation(tmp_path,monkeypatch):
