@@ -1,5 +1,17 @@
 # Verification record
 
+## December 6, 2026 — import validation and bilingual sign-in
+
+|Check|State|Evidence|
+|---|---|---|
+|Importer and partition|COMPLETE for refusal and isolation|21 ML tests passed with the fixture that fits a model deselected. The real ZIP preflight returned one archive-only stem, one split-only stem and zero duplicate stems. The existing overlap rule retained all 381 test recordings (49 codes) and 526 development recordings (77 codes). The two sets of patient codes are disjoint.|
+|Read-only identity comparison|BLOCKED for release of respiratory data to training|Recomputed Harvard V1 length, MD5 and SHA-256. Compared the pinned split, organizer file index, correction list and detailed events. The disputed waveform matched none of the 381 test PCM payloads. The nine event times agree with all eleven cycle flags. The correction lists omit the disputed name. [Reproduce the comparison](../ml/DATASETS.md)|
+|Frontend regression|COMPLETE|The earlier Edge run reproduced a stale English error after switching to Bangla. Following the fix, the production type check/build, 11 component tests and all 3 Edge journeys passed. Both languages exposed the correct text under an assertive alert in Edge's accessibility tree.|
+|Windows Narrator with Edge|COMPLETE for the sign-in alert|Edge 158.0.4370.45 and Narrator 10.0.26100.8972 were used on the local demo. Speech Recap showed the complete English and Bangla errors, including the Bangla text after changing language. It also showed the required password field with masked input. The temporary tab, Narrator session and verified test server were closed. [Walkthrough](../frontend/README.md#reproduce-the-bilingual-sign-in-accessibility-check)|
+|Human usability and spoken-language quality|NOT TESTED|Speech Recap verifies the strings Narrator announced. A human listener still needs to assess pronunciation, translation and ease of completing the workflows.|
+
+The release build and component logs are `.runtime/frontend-build-dec06.log` and `.runtime/frontend-components-dec06.log`. The three journeys are in `.runtime/edge-dec06.log`. ML evidence is in `.runtime/ml-dec06.xml`, `.runtime/icbhi-identity-dec06.json` and `.runtime/icbhi-partition-dec06.log`. The December 5 CRC, cycle-count and matched-recording PCM results below apply to the same archive SHA-256. No respiratory recordings were extracted and no model fitting ran on December 6. Firmware build and native execution evidence remains dated December 5. Interactive Wokwi and hosted CI are NOT TESTED.
+
 ## December 5, 2026 continuation
 
 |Area|State|Fresh local evidence|
@@ -36,7 +48,7 @@ The combined suite ran in an isolated loopback demo. The Windows sandbox blocked
 |Respiratory real-data training|BLOCKED|Official download failed verified TLS. See ml/DATASETS.md.|
 
 ## Reproduce
-The combined local entry point is `.\scripts\pulse.ps1 test` after installing the ML environment. It runs pytest, the ML fixture suite, production frontend build, component tests, native assertions and both live browser scenarios in an isolated demo. Use `.\.venv\Scripts\python -m scripts.verify --firmware` to include board compilation. Individual checks follow.
+The combined local entry point is `.\scripts\pulse.ps1 test` after installing the ML environment. It runs pytest, the ML fixture suite, production frontend build, component tests, native assertions and the three live browser scenarios in an isolated demo. The December 6 checks used the individual entry points and selected `-k "not training_export_and_reviewer_inference"` for ML to omit fixture fitting. Use `.\.venv\Scripts\python -m scripts.verify --firmware` to include board compilation. Individual checks follow.
 Run the following from the repository root in an environment with loopback access. The live cases create separate disposable data directories. The optional real cardiac check skips when private weights or the prepared corpus are absent. The ML environment and installation instructions are in ml/README.md.
 
 ```powershell
