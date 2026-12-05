@@ -45,6 +45,49 @@ async function createCapture(page: Page, offline: boolean) {
   await expect(page.getByRole('heading', { name: 'Recording quality' })).toBeVisible()
   return page.url()
 }
+test('keyboard sign-in recovers from an error after switching to Bangla', async ({ page }) => {
+  const account = credentials('reviewer')
+  const accessibility = await page.context().newCDPSession(page)
+  async function expectAccessibleAlert(message: string) {
+    await expect(page.getByRole('alert')).toHaveText(message)
+    await expect.poll(async () => {
+      const { nodes } = await accessibility.send('Accessibility.getFullAXTree')
+      const alert = nodes.find(node => !node.ignored && node.role?.value === 'alert')
+      return alert?.properties?.some(p => p.name === 'live' && p.value.value === 'assertive')
+        && nodes.some(node => !node.ignored && node.parentId === alert.nodeId && node.name?.value === message)
+    }).toBe(true)
+  }
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('main')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.getByLabel('Username', { exact: true })).toBeFocused()
+  await page.keyboard.insertText(account.username)
+  await page.keyboard.press('Tab')
+  await expect(page.getByLabel('Password', { exact: true })).toBeFocused()
+  await page.keyboard.insertText('intentionally-invalid-fixture')
+  await page.keyboard.press('Enter')
+  await expectAccessibleAlert('Check your username and password.')
+
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Shift+Tab')
+  await expect(page.getByRole('combobox', { name: 'Language / ভাষা' })).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'bn')
+  await expectAccessibleAlert('ব্যবহারকারীর নাম ও পাসওয়ার্ড পরীক্ষা করুন।')
+  await page.keyboard.press('Tab')
+  await expect(page.getByLabel('ব্যবহারকারীর নাম', { exact: true })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.getByLabel('পাসওয়ার্ড', { exact: true })).toBeFocused()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.insertText(account.password)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'পর্যালোচনার তালিকা' })).toBeVisible()
+})
+
 test('online cardiac capture, waveform, filtered playback, research export and repeat request', async ({
   page,
   browser,

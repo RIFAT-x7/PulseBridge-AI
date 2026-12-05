@@ -58,7 +58,7 @@ function Login({ t, login }: { t: Txt; login: () => Promise<void> }) {
   const [username, setUsername] = useState(''),
     [password, setPassword] = useState(''),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState('')
+    [error, setError] = useState<Error | null>(null)
   return (
     <div className="login-layout">
       <section className="intro">
@@ -100,19 +100,12 @@ function Login({ t, login }: { t: Txt; login: () => Promise<void> }) {
             e.preventDefault()
             if (busy) return
             setBusy(true)
-            setError('')
+            setError(null)
             try {
               await api('/auth/login', 'POST', { username: username.trim(), password })
               await login()
             } catch (e) {
-              setError(
-                e instanceof ApiError && e.status === 401
-                  ? t(
-                      'Check your username and password.',
-                      'ব্যবহারকারীর নাম ও পাসওয়ার্ড পরীক্ষা করুন।',
-                    )
-                  : (e as Error).message,
-              )
+              setError(e instanceof Error ? e : new Error(String(e)))
             } finally {
               setBusy(false)
             }
@@ -140,7 +133,9 @@ function Login({ t, login }: { t: Txt; login: () => Promise<void> }) {
           </label>
           {error && (
             <div role="alert" className="error">
-              {error}
+              {error instanceof ApiError && error.status === 401
+                ? t('Check your username and password.', 'ব্যবহারকারীর নাম ও পাসওয়ার্ড পরীক্ষা করুন।')
+                : error.message}
             </div>
           )}
           <button className="button primary" disabled={busy}>

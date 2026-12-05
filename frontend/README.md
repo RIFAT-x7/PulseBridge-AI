@@ -45,6 +45,12 @@ pnpm run test:e2e
 
 The suite selects the standard Windows Edge installation when present. Set `PULSE_BROWSER_BINARY` to a supported Chromium executable or install Playwright Chromium with `pnpm exec playwright install chromium` on another platform. The live suite disables traces and screenshots. Private test artifacts are ignored under `.runtime/browser-output/`.
 
+## Reproduce the bilingual sign-in accessibility check
+
+On December 6 the production client passed all 11 component tests and three live Edge journeys. The keyboard journey uses Tab and Enter to activate the skip link, reach the labeled fields and trigger an invalid sign-in. Shift+Tab returns to the language selector. Switching to Bangla updates the active error and a valid synthetic sign-in reaches the Bangla reviewer queue. The regression also reads Edge's accessibility tree and checks the assertive alert and its full text in each language.
+
+For the Windows Narrator check, open the isolated local demo in Edge, start Narrator, submit deliberately invalid synthetic credentials and switch the language with the error still visible. Open Speech Recap with Narrator key + Alt + X. Verify the English message “Check your username and password.” and the Bangla message “ব্যবহারকারীর নাম ও পাসওয়ার্ড পরীক্ষা করুন।” appear as the language changes. In the December 6 run, both complete messages and the required password field appeared in Narrator's own recap. Human evaluation of pronunciation and ease of navigation remains open. [Microsoft Narrator speech recap](https://support.microsoft.com/en-us/accessibility/windows/narrator/chapter-2-narrator-basics)
+
 ## Troubleshooting
 
 - **Connection error on sign-in.** Check API health, the loopback port and the development proxy. Retry from the sign-in page.
