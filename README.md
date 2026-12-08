@@ -11,6 +11,8 @@ From the repository root, use 64-bit CPython 3.12, Node 24 and pnpm 11.25.0. If 
 
 Open [PulseBridge locally](http://127.0.0.1:8765). Sign in as **patient** or **reviewer** with the randomly generated passwords in `.runtime/demo/demo-accounts.json`. Keep that file and the device keys private. Subsequent launches need only the start command. Stop with `.\scripts\pulse.ps1 stop`. The [API specification](http://127.0.0.1:8765/openapi.json) and [health endpoint](http://127.0.0.1:8765/api/v1/health) are available on the same origin.
 
+For the friends-and-facilitator acceptance session, use the disposable local instance and generated patient and reviewer accounts described in the [ten-case human walkthrough](docs/human-acceptance.md). Copy the [blank results form](docs/human-acceptance-record.md) into that instance before testing.
+
 ## Linux and WSL commands
 ```sh
 python3.12 -m venv .venv
