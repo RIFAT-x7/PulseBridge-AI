@@ -38,7 +38,8 @@ def meta(root):
 def run(root,port,instance):
     os.environ.update(PULSE_DATA=str(root),PULSE_ORIGIN=f"http://127.0.0.1:{port}",PULSE_INSTANCE=instance,PULSE_DEMO="1")
     server = uvicorn.Server(uvicorn.Config("backend.main:application",factory=True,host="127.0.0.1",port=port,
-                                           log_config=CONFIG,log_level="info",access_log=False,proxy_headers=False))
+                                           log_config=CONFIG,log_level="info",access_log=False,proxy_headers=False,
+                                           timeout_graceful_shutdown=15))
     flag = root / f"stop-{uuid.UUID(instance)}"
     def watch():
         while not server.should_exit:
