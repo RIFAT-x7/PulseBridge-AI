@@ -73,6 +73,39 @@ def test_rate_limit(app):
     assert c.post(P+"/auth/login",json={"username":"test","password":"incorrect"}).status_code==429
 
 
+def test_release_requires_https_and_explicit_provisioning(tmp_path, monkeypatch):
+    monkeypatch.setenv("PULSE_PROFILE", "release")
+    root = tmp_path / "release"
+    with pytest.raises(ValueError, match="requires HTTPS"):
+        create_app(root, BASE, demo=False, background=False)
+    with pytest.raises(ValueError, match="explicitly provisioned"):
+        create_app(root, "https://localhost", demo=True, background=False)
+    assert not (root / "demo-accounts.json").exists()
+
+
+def test_release_session_cookie_and_private_response_headers(tmp_path, monkeypatch):
+    from http.cookies import SimpleCookie
+
+    monkeypatch.setenv("PULSE_PROFILE", "release")
+    origin = "https://localhost"
+    service = create_app(tmp_path / "release", origin, background=False)
+    with TestClient(service, base_url=origin) as client:
+        store = service.state.store
+        assert not (store.root / "demo-accounts.json").exists()
+        with store.transaction(True) as db:
+            db.exec_driver_sql("INSERT INTO users VALUES(?,?,?,?)",
+                               (uid(), "synthetic", HASHER.hash("fixture-password"), "reviewer"))
+        response = client.post(P + "/auth/login", json={"username": "synthetic", "password": "fixture-password"})
+        assert response.status_code == 200
+        cookie = SimpleCookie(response.headers["set-cookie"])[COOKIE]
+        assert cookie["secure"] and cookie["httponly"] and cookie["samesite"].lower() == "strict"
+        profile = client.get(P + "/me")
+        assert profile.status_code == 200 and profile.json()["role"] == "reviewer"
+        assert profile.headers["cache-control"] == "no-store"
+        assert profile.headers["x-frame-options"] == "DENY"
+        assert profile.headers["referrer-policy"] == "no-referrer"
+
+
 def test_assignment_and_device_revocation(app):
     c, device, eid, spec = patient_exam(app)
     reg = c.post(P+"/devices",json={"source":"hardware","name":"Bench only"}).json()

@@ -12,7 +12,7 @@ import httpx
 import pytest
 
 from scripts.manage import backup, restore, start, stop
-from simulator.device import capture, upload
+from simulator.device import upload
 
 
 def wait_status(client,path,want):
@@ -41,8 +41,15 @@ def test_device_restart_lost_ack_network_recovery_and_snapshot(tmp_path):
             key=json.loads((root/"device-keys.json").read_text())[device]
             spec={"device_id":device,"mode":"heart","site":"MV","duration":20}
             eid=patient.post("exams",json=spec).json()["id"]
-            folder=capture(tmp_path/"virtual",eid,"heart",20,device=device)
-            pending=json.loads((folder/"pending.json").read_text())
+            queue = tmp_path / "virtual"
+            device_args = ["--url", url, "--queue", str(queue), "--device", device,
+                           "--key-file", str(root / "device-keys.json")]
+            subprocess.run([sys.executable, "-m", "simulator.device", "capture", *device_args],
+                           check=True, capture_output=True, timeout=30)
+            pending_file, = (queue / device).glob("*/pending.json")
+            folder = pending_file.parent
+            pending = json.loads(pending_file.read_text())
+            assert pending["exam_id"] == eid and pending["source"] == "synthetic"
             def interrupted():
                 yield (folder/"original.wav").read_bytes()[:8192]
                 time.sleep(.1)
@@ -59,8 +66,12 @@ def test_device_restart_lost_ack_network_recovery_and_snapshot(tmp_path):
             with pytest.raises(TimeoutError):
                 upload(folder,url,key,lost_ack=True)
             meta=json.loads((folder/"pending.json").read_text())
-            result=upload(folder,url,key)
-            assert result["recording_id"]==meta["recording_id"]
+            assert meta == pending
+            subprocess.run([sys.executable, "-m", "simulator.device", "sync", *device_args],
+                           check=True, capture_output=True, timeout=30)
+            result = json.loads((folder / "ack.json").read_text())
+            assert result["status"] == "accepted" and result["recording_id"] == meta["recording_id"]
+            assert result["sha256"] == meta["sha256"]
             assert not (folder/"pending.json").exists() and (folder/"original.wav").exists()
             assert wait_status(patient,"exams/"+eid,"ready")["analysis"]["quality"]["usable"]
             second=patient.post("exams",json=dict(spec,mode="lung",site="posterior-left")).json()["id"]
