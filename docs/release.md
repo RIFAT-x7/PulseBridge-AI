@@ -1,4 +1,4 @@
-# Local software release report · updated December 6, 2026
+# Local software release report · updated December 8, 2026
 **Version 0.1.0, development release.** The hardware-free patient-to-reviewer workflow is operational on Windows. Overall V1.0 acceptance is **PARTIAL**. No project files were published. The project target dates remain December 20 for the candidate and December 31 for delivery.
 
 |Deliverable|Status|Evidence or remaining work|
@@ -25,6 +25,10 @@
 The site model found 66 of 110 annotated Present recordings (60.0% sensitivity) and correctly classified 380 of 461 Absent recordings (82.4% specificity). The separate encounter model scored 0.5670 on challenge-weighted accuracy using a local held-out partition. Both tasks split patients before fitting. The largest residual uncertainty is performance on recordings from a future Bangladesh device and population. [Cardiac model cards and metrics](../ml/MODEL_CARDS.md)
 
 ## Demonstration and handoff
+**Human testing package — COMPLETE for preparation. Human acceptance — NOT TESTED.** Start the isolated local demo in the walkthrough. The facilitator has ten cases, exact English/Bangla controls, a repeatable unsaved recording failure, a reviewer-to-patient feedback scenario and a private results form. The next release decision requires observations from a Bangla speaker and a screen-reader user. [Walkthrough](human-acceptance.md) · [Blank record](human-acceptance-record.md)
+
+The December 8 rehearsal passed through failure, retry, offline save, upload and feedback in Edge. A bounded shutdown now releases local storage after a browser disconnect. Device CLI recovery, release-profile checks and the firmware image hashes were verified locally. Interactive Wokwi requires offline tooling that is absent here. Hosted CI and physical ESP32 Wi-Fi/TLS remain NOT TESTED. Respiratory extraction and training remain BLOCKED. [Verification](verification.md) · [Firmware prerequisites](../firmware/README.md#wokwi) · [Dataset decision](../ml/DATASETS.md)
+
 Open http://127.0.0.1:8765 after running the start command in README.md. Use the synthetic patient and reviewer accounts in .runtime/demo/demo-accounts.json. The user manual contains a five-step walkthrough and a second offline scenario. The project uses no paid runtime services. [User manual](user-manual.md)
 
 **December 5 continuation.** The complete secondary Harvard V1 ZIP matches the repository checksum. The organizer split and its patient overlap were audited. One equipment suffix requires reconciliation. Reviewer-marked lung intervals now persist even while lung weights are unavailable. Optional ESP32 infrared upload and reviewer display are implemented and tested with a synthetic payload. Both firmware variants compile. Physical validation remains pending. [Current status](../PROJECT_STATUS.md) · [Dataset recovery instructions](../ml/DATASETS.md)

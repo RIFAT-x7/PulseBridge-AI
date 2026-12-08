@@ -31,7 +31,13 @@ The `simulation` target uses synthetic sound and infrared waveforms. The `hardwa
 
 ## Wokwi
 
-Current decision: keep Wokwi local and pending. The following instructions describe the files and future acceptance run.
+Interactive Wokwi remains **NOT TESTED** on December 8, 2026. VS Code is installed. Its extension list contained no Wokwi extension, the default Wokwi extension storage was absent and the CLI was unavailable. The diagram, scenario, simulation ELF and merged firmware image are present. The recorded hashes of both ESP32 applications and the merged image match.
+
+For a run confined to the workstation, Wokwi documents offline support with a Pro entitlement and a previously cached simulation engine, or a vendor-provided offline installation. A local project folder alone does not establish offline operation. [Wokwi offline prerequisites](https://docs.wokwi.com/vscode/offline-mode)
+
+1. Once a licensed offline installation is available, disconnect its test environment from the network before opening the project. Open the `firmware` folder in VS Code so `wokwi.toml` is at the workspace root. Use an empty simulated SD and the merged image already referenced by the configuration.
+2. Choose **Wokwi: Start Simulator**. Check for the **Wokwi Simulator (Offline)** title and engine date. If startup requests online setup, keep interactive verification pending. Record the engine date, firmware SHA-256 and commit in ignored local evidence.
+3. Wait for `SIMULATED offline exercise; press RECORD`. Press and release RECORD. Observe the solid LED and `state capturing`, followed by `state queued` and slow blinking. Press RECORD again on that assignment and check for a second capture or overwrite. Record actual serial events and LED behavior, then stop the simulator.
 
 The provided diagram contains an ESP32-S3, pushbutton, LED, resistor and SPI microSD. Leave the simulated SD free of provisioning secrets. On startup the offline simulation supplies a fixed synthetic 20-second heart assignment. Press RECORD once. Observe `state capturing` followed by `state queued`. A second press for that assignment must leave the first recording intact. Simulated audio and infrared values exercise storage and controls. Wokwi's ESP32-S3 peripheral matrix lists I²S as unsupported. Its simulated microSD supports SPI and defaults to a temporary FAT filesystem. [ESP32 support matrix](https://docs.wokwi.com/guides/esp32) · [microSD behavior](https://docs.wokwi.com/parts/wokwi-microsd-card)
 

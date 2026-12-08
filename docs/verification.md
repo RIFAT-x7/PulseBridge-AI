@@ -1,5 +1,32 @@
 # Verification record
 
+## December 8, 2026 — local human-testing rehearsal
+
+December 8 resumed on local `main` at `b373fe0` with two untracked acceptance documents, unstaged service tests and an ignored rehearsal helper. The release security and device CLI regressions are in `a2a0ce3`, the shutdown fix in `6e75dce`, the human test package in `94ac873` and the organizer split cross-check in `aa24be4`.
+
+|Check|State|Observed result|
+|---|---|---|
+|Synthetic API, device, DSP and security regressions|COMPLETE|39 passed. Two release-profile regressions checked the HTTPS/provisioning requirements, absence of demo accounts, secure session cookie flags and private response headers with an in-process HTTPS client. The separate live HTTP test obtained a device assignment, captured using the synthetic CLI, interrupted an upload, restarted the server and retried a lost ACK from another CLI process. The ACK matched the stable recording UUID and SHA-256. Backup/restore and authorized reviewer audio checks also passed. The suite emitted one Starlette TestClient deprecation warning.|
+|Frontend and two-role rehearsal|COMPLETE for automation|Production type check/build, 11 component tests and all 3 existing Edge journeys passed. In another Edge 158.0.4370.61 scenario, an isolated queue marker produced an unsaved failure. Retry on the same session produced an offline recording, reload retained the reconnect action, and upload reached recording quality. The reviewer found the session in the Bangla queue and requested a repeat. The patient saw the authored feedback once after switching language and reloading, and reopened it from history.|
+|Local stop after Edge disconnects|COMPLETE for the observed regression|The first rehearsal stalled in server shutdown after a Windows socket reset. The disposable worker was identified by its exact command, directory and instance and stopped. With a 15-second graceful shutdown limit, the repeat hit that limit with zero running request tasks, completed application shutdown, released the store lock and returned `Stopped`. The synthetic pytest suite also passed after the change.|
+|ESP32 build artifacts and protocol|COMPLETE for local checks|39 C++ assertions passed. The December 5 hardware and simulation binaries and merged Wokwi image matched all three recorded SHA-256 values. The simulation ELF exists. Six button, LED and SD signal connections match the configured pins. The button scenario waits for capture and queue serial states. ESP32 compilation evidence remains dated December 5. [Build fingerprints](../firmware/VERIFICATION.md)|
+|Interactive Wokwi and ESP32 radio transport|NOT TESTED|VS Code reported zero installed Wokwi extensions. No CLI was found on PATH or default Wokwi extension storage on this host. The local demo exercised Python device transport over loopback. A licensed offline engine is needed for private interactive simulation. Physical ESP32 Wi-Fi/TLS, sensors and power are outside this milestone. [Offline test procedure](../firmware/README.md#wokwi)|
+|Hosted CI|NOT TESTED|Static review found two Linux jobs, read-only repository contents, pinned pnpm matching the frontend, locked inputs, software and research test commands, and demo shutdown under `always()`. No Git remote is configured. After authorization for a hosted run, retain its commit, run URL and both job outcomes. [Workflow](../.github/workflows/check.yml)|
+|Human language and accessibility|NOT TESTED|The guide and blank form are ready. No human speech, pronunciation, comprehension, focus or usability verdicts were collected. The December 6 Narrator evidence below covers the sign-in alert. [Manual cases](human-acceptance.md) · [Blank form](human-acceptance-record.md)|
+
+For the 39-case synthetic run from the repository root, use a new ignored test directory every time:
+
+```powershell
+New-Item -ItemType Directory -Path .runtime -Force | Out-Null
+$caseRoot = Join-Path (Resolve-Path .runtime).Path ('api-acceptance-' + [guid]::NewGuid().ToString('N'))
+& .\.venv\Scripts\python.exe -m pytest -q tests --ignore=tests/test_trained.py -p no:cacheprovider --basetemp $caseRoot
+& .\.venv\Scripts\python.exe firmware/check_native.py
+pnpm.cmd --dir frontend run build
+pnpm.cmd --dir frontend run test
+```
+
+The excluded test replays private CirCor audio and has earlier separate evidence. For the three browser journeys, start a disposable service with the guide, use a separate store from the human session, release the temporary queue marker, and set `$env:PULSE_BROWSER_URL = "http://127.0.0.1:$port"` and `$env:PULSE_BROWSER_ACCOUNTS = Join-Path $run 'demo-accounts.json'` in the same shell before running `pnpm.cmd --dir frontend run test:e2e`. Stop it with the guide's command. Private evidence includes `.runtime/acceptance-final-dec08.xml`, `acceptance-build-dec08.log`, `acceptance-components-dec08.log`, `acceptance-native-dec08.log` and `acceptance-firmware-dec08.log` under `.runtime`. The rehearsed instance retains `rehearsal.log`, `journeys.log` and `service.log` in its ignored acceptance directory.
+
 ## December 6, 2026 — import validation and bilingual sign-in
 
 |Check|State|Evidence|
