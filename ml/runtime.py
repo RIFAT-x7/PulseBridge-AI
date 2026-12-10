@@ -36,7 +36,7 @@ def probabilities(images, model):
     return values / values.sum(1, keepdims=True)
 
 
-def save_artifact(folder, task, name, model):
+def save_artifact(folder, task, name, model, *, source=None):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     temporary = folder / "weights.pending.npz"
@@ -45,7 +45,8 @@ def save_artifact(folder, task, name, model):
     weights = folder / (fingerprint[:24] + ".npz")
     os.replace(temporary, weights)
     meta = dict(schema=1, task=task, classes=CLASSES[task], architecture=name, checksum=fingerprint,
-                threshold=0.60, preprocessing="32x48-bandlog-v1", source="CirCor 1.0.3" if task.startswith("heart") else "ICBHI 2017")
+                threshold=0.60, preprocessing="32x48-bandlog-v1",
+                source=source or ("CirCor 1.0.3" if task.startswith("heart") else "ICBHI 2017"))
     tmp = folder / "model.pending.json"
     tmp.write_text(json.dumps(meta, indent=2), encoding="utf8")
     os.replace(tmp, folder / "model.json")

@@ -102,9 +102,13 @@ def prepare_heart(root, inventory):
 
 
 def read_cycles(path, duration):
+    return parse_cycles(path.read_text(encoding="utf-8-sig"), duration)
+
+
+def parse_cycles(text, duration):
     rows = []
     previous_end = 0.0
-    for line in path.read_text(encoding="utf-8-sig").splitlines():
+    for line in text.splitlines():
         if not line.strip():
             continue
         start, end, crackles, wheezes = line.split()

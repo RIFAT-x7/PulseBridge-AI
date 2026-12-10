@@ -10,6 +10,8 @@ The comparison benchmark is Reyna et al. (2023), Heart Murmur Detection from Pho
 
 ## ICBHI 2017
 
+For the December 10 competition demo, the owner authorized an opt-in, patient-disjoint subset. Its pinned input checks, private recording and cycle manifests, exclusions and fitted artifact are separate from the official import described below. Use `ml.contest_lung` only for the contest pathway. [Contest subset and measured results](MODEL_CARDS.md#hult-prize-respiratory-cycle-model)
+
 Rocha BM et al. (2019), An open access database for the evaluation of respiratory sound classification algorithms, Physiological Measurement 40, 035001. The organizers offer the corrected archive for research use and request attribution. No standalone redistribution license was verified. Retain the files locally. Their database includes cycle boundaries and separate crackle and wheeze flags. [Organizer](https://bhichallenge.med.auth.gr/) · [Inventory](https://bhichallenge.med.auth.gr/node/51)
 
 On December 4, the Windows TLS client repeatedly returned `SEC_E_CERT_EXPIRED` for the official archive. The University of Coimbra AI4U page offers an institutional alternative and states that download requires login. A direct TLS connection to that site also timed out on this workstation. The authors' release announcement points to the AUTH organizer. [Coimbra catalog](https://ai4eu.dei.uc.pt/respiratory-sounds-dataset/) · [Rocha's announcement](https://www.auditory.org/mhonarc/2018/msg00007.html)

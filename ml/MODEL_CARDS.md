@@ -49,7 +49,21 @@ The confusion matrix in Absent, Unknown, Present order was `[[80, 27, 25], [7, 1
 
 **Limits for both cardiac models.** The public dataset reflects the CirCor acquisition equipment, population and recording practice. The model has not been validated on Bangladesh recordings, a physical PulseBridge device, or emergency presentations. Unknown recall and precision were low. Single-site predictions cannot exclude murmurs at another site. Equal pooling may obscure a brief or highly localized sound. Synthetic replay only demonstrates software function. Original consent, data access, labeling and local-use assumptions are documented in [dataset records](DATASETS.md).
 
-## Respiratory cycle classifier — BLOCKED on archive/split reconciliation
+## Hult Prize respiratory cycle model
+
+**COMPLETE for local research inference, NOT TESTED on custom hardware.** The opt-in `python -m ml.contest_lung prepare` and `python -m ml.contest_lung train` commands use a distinct derived cohort under `.data/ml/contest-lung-v1`. The archive and organizer split remain pinned. The unmatched equipment names and the 13 overlapping train-side recordings are listed in the private exclusions receipt. Three short annotations are retained in that receipt. The strict importer continues to reject the unresolved official pair.
+
+|Partition|People|Recordings|Annotated / eligible cycles|
+|---|---:|---:|---:|
+|Train|61|431|3,291 / 3,289|
+|Validation|16|94|723 / 723|
+|Held out|49|381|2,756 / 2,755|
+
+Group intersections are empty. Validation macro F1 was 0.3514 for logistic regression and 0.3735 for the CNN. The validation-selected CNN reached held-out macro F1 0.2488, balanced accuracy 0.2932 and ICBHI-style score 0.2939 on eligible cycles. All 2,755 eligible examples scored below 0.60. The prototype can demonstrate a genuine finite score and abstention. No positive acoustic classifications were observed at the deployment threshold on this evaluation. No disease-detection or clinical accuracy claim follows.
+
+The deployed model ID is `844ab1a1c35e`. Its manifest and NumPy weights are private under `.data/models/lung`. The four labels in runtime order are Neither, Wheezes, Crackles and Both. The deployed UI handles complete reviewer-marked cycles. Use `python -m ml.contest_replay` in the service environment to reproduce the private research replay.
+
+## Historical official-dataset gate
 
 The four acoustic targets are Neither, Wheezes, Crackles and Both. They describe one manually annotated respiratory cycle. The parser, patient-disjoint official split validation, four-class classical/CNN training, safe serialization and abstention were exercised with synthetic fixtures. Both candidates trained only within a disposable test directory for that smoke test. Real respiratory model metrics, filter coverage, generalization and inference latency are **NOT TESTED**.
 

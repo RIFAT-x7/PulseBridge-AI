@@ -157,12 +157,12 @@ def fit(task, images, y, split, epochs, output, work, dataset, manifest_hash):
         trace["fallback"] = "GPU memory exhaustion"
     validation, costs = {}, {}
     for name, model in models.items():
-        size = save_artifact(work/name, task, name, model)
+        size = save_artifact(work/name, task, name, model, source=dataset.get("derived_source"))
         validation[name] = evaluate(task, yv, score_all(xv, model), CLASSES[task])
         costs[name] = dict(serialized_weight_bytes=size, parameters=int(sum(v.size for v in model.values())),
                            score_from_precomputed_image_cpu=latency(xv, model))
     winner = max(models, key=lambda n:(validation[n]["macro_f1"], -costs[n]["serialized_weight_bytes"]))
-    save_artifact(output/task, task, winner, models[winner])
+    save_artifact(output/task, task, winner, models[winner], source=dataset.get("derived_source"))
     metadata, selected = load_artifact(output/task, task)
     heldout = evaluate(task, y[split=="test"], score_all(images[split=="test"], selected), CLASSES[task])
     report = dict(task=task, seed=SEED, dataset=dataset, manifest_sha256=manifest_hash, selected=winner,
