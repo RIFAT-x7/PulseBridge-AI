@@ -1,5 +1,18 @@
 # PulseBridge AI
-A bilingual research prototype for recording, transferring and reviewing heart and lung sounds. A virtual stethoscope persists a WAV and sends it to an assigned examination. A reviewer can play original and filtered audio, inspect signal quality, view protected experimental results and return feedback. All runtime processing stays on the local workstation.
+A bilingual Hult Prize research prototype for recording, transferring and reviewing heart and lung sounds. A virtual stethoscope persists a WAV and sends it to an assigned examination. A reviewer can play original and filtered audio, inspect signal quality, view protected experimental results and return feedback. The development demo runs on a local workstation.
+
+## How the project fits together
+
+|Directory|Responsibility|
+|---|---|
+|`frontend/`|React and TypeScript patient and reviewer workspaces, built with Vite|
+|`backend/`|FastAPI service, role and consent checks, device upload, SQLite migrations and durable analysis jobs|
+|`dsp/`, `ml/`|Audio validation and signal quality, feature extraction, research training and local NumPy inference|
+|`simulator/`|Synthetic capture, local WAV queue and authenticated replay and upload|
+|`firmware/`, `cad/`|ESP32-S3 firmware, bench wiring guidance and printable acoustic enclosure designs|
+|`scripts/`, `tests/`, `docs/`|Local lifecycle commands, focused verification and development handoff|
+
+The physical design pairs an ESP32-S3 N16R8 with an INMP441 I²S microphone and a 3.3 V SPI microSD breakout. The firmware records mono 16 kHz PCM16 WAV, queues to a FAT card and uses the existing authenticated private HTTPS upload path. The hardware firmware builds. Physical capture and Wi-Fi transfer are pending. [Hardware bring-up](docs/HARDWARE_BRINGUP.md)
 
 ## Run on Windows
 From the repository root, use 64-bit CPython 3.12, Node 24 and pnpm 11.25.0. If Python on PATH is an MSYS2 interpreter, set PULSE_PYTHON to the absolute path of standard CPython 3.12.
@@ -24,7 +37,7 @@ python -m scripts.manage start
 python -m scripts.manage stop
 ```
 
-Use synthetic identities and authorized research recordings. The cardiac site model has local research evaluation. A fresh install without private weights shows an unavailable model state. Real respiratory training awaits a verified authorized dataset. Physical integration and clinical validation are deferred. Seek immediate emergency care for urgent symptoms.
+Use synthetic identities and authorized research recordings. The cardiac site and contest respiratory models have local research evaluations. Respiratory inference scores reviewer-marked cycles and can abstain. A fresh checkout can run the software demo and shows an unavailable model state until compatible private weights are installed. This prototype is for research demonstrations. Its acoustic results have no validated clinical use.
 
 |Task|Documentation|
 |---|---|
@@ -32,6 +45,7 @@ Use synthetic identities and authorized research recordings. The cardiac site mo
 |Understand the implementation|[Architecture](docs/architecture.md), [API](docs/api.md), [database](docs/database.md), [DSP](docs/signals.md), [security](docs/security.md)|
 |Acquire authorized data, train or inspect metrics|[ML guide](ml/README.md), [dataset provenance](ml/DATASETS.md), [model cards](ml/MODEL_CARDS.md)|
 |Use the frontend or prepare hardware|[Frontend](frontend/README.md), [firmware](firmware/README.md), [physical handoff and BOM](firmware/HARDWARE.md)|
+|Resume development|[Project status](docs/PROJECT_STATUS.md), [development log](docs/DEVELOPMENT_LOG.md)|
 |Assess readiness and reproduce checks|[Release report](docs/release.md), [verification](docs/verification.md), [firmware evidence](firmware/VERIFICATION.md), [troubleshooting](docs/troubleshooting.md)|
 
 The supported demo uses a loopback development profile. The stricter release profile requires a trusted HTTPS endpoint, secure cookies and explicitly provisioned accounts. [Licensing guidance](LICENSE.md)
