@@ -1,4 +1,8 @@
-# PulseBridge AI · December 8, 2026
+# PulseBridge AI · December 10, 2026
+
+**Hult Prize software milestone — COMPLETE. Physical capture — NOT TESTED.** The opt-in contest dataset produced a deployed four-class respiratory CNN. It abstained on all 2,755 eligible held-out examples at the frozen 0.60 threshold. Edge verified that a reviewer can mark a real replay cycle and retrieve its stored score and abstention after reload. The ESP32-S3 hardware target compiled with a USB microphone probe. Next, connect the board and INMP441 and capture a fixture sound. The original official-import gate still applies. [Contest model card](ml/MODEL_CARDS.md#hult-prize-respiratory-cycle-model) · [Bench instructions](firmware/CONTEST_BENCH.md)
+
+## December 8 release checkpoint
 **0.1.0 local development release — PARTIAL for the V1.0 directive.** The hardware-free demo, including a real cardiac classifier, works on this workstation. See [release report](docs/release.md) and [test evidence](docs/verification.md).
 
 |Checkpoint|State|Evidence|

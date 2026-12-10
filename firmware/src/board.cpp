@@ -3,6 +3,7 @@
 #include <ArduinoJson.h>
 #include <Preferences.h>
 #include "board.hpp"
+#include "adapters.hpp"
 
 int recordButton = -1, statusLed = -1, sdCs = -1, sdMosi = -1, sdClk = -1, sdMiso = -1;
 int audioBclk = -1, audioWs = -1, audioData = -1, pulseSda = -1, pulseScl = -1;
@@ -37,6 +38,22 @@ void loadBoardProfile() {
         profile(config.getString("pins", ""), true); config.end();
     }
 }
+// USB bench probe for an acoustic fixture. No examination, SD file or transmission.
+static void microphoneProbe() {
+    AudioSource &mic = audioSource();
+    if (!mic.start(Assignment{})) { Serial.println("mic-test: I2S start failed"); return; }
+    int16_t block[pb::chunk];
+    unsigned frames = 0;
+    int peak = 0;
+    while (frames < pb::rate) {
+        const size_t count = min(size_t(pb::rate - frames), size_t(pb::chunk));
+        if (!mic.readBlock(block, count)) break;
+        for (size_t i = 0; i < count; ++i) peak = max(peak, abs(int(block[i])));
+        frames += count;
+    }
+    mic.stop();
+    Serial.printf("mic-test: frames=%u peak_pcm16=%d\n", frames, peak);
+}
 void pollBoardProvisioning() {
     static String line;
     static bool discard = false;
@@ -53,7 +70,9 @@ void pollBoardProvisioning() {
             if (config.begin("pb_board", false) && config.putString("pins", json) == json.length()) {
                 config.end(); Serial.println("board profile saved; restarting"); Serial.flush(); ESP.restart();
             }
-        } else Serial.println("invalid board profile");
+        } else if (!discard && line == "mic-test") {
+            microphoneProbe();
+        } else Serial.println("invalid board command");
         line = ""; discard = false;
     }
 }
