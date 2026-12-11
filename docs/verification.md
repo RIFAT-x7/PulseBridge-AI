@@ -2,6 +2,8 @@
 
 ## December 11, 2026 — software maintenance
 
+**COMPLETE.** The focused restart regression passed first on Windows. The complete local application suite then passed 47 tests, and the research suite passed 22. On Ubuntu, both `workflow` and `research-smoke` passed for maintenance commit `405e447`, including the application, native firmware and browser end-to-end steps. [Hosted verification](https://github.com/RIFAT-x7/PulseBridge-AI/actions/runs/48775736523)
+
 Provisioning checks SSID length in UTF-8 bytes before registration. The POSIX loopback startup probe now permits reuse of a port with closed connections in TIME_WAIT. The original restart, lost-ACK, retry and snapshot test remains in the suite.
 
 The recorded synthetic HTTPS rehearsal used the contest-derived respiratory model and produced a 0.3029 abstention. Its held-out macro F1 was 0.2488 and all 2,755 eligible cycles scored below 0.60. The strict official importer's source-name discrepancy remains unresolved. The native checks, hardware build and host transport checks are software evidence. Physical capture and ESP32 wireless transfer remain NOT TESTED. [Firmware evidence](../firmware/VERIFICATION.md)

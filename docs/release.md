@@ -2,6 +2,8 @@
 
 ## December 11, 2026
 
+Software maintenance and hosted verification are COMPLETE. Both GitHub Actions jobs passed for the SSID validation and Linux restart fixes. [Verification record](verification.md)
+
 The contest-derived respiratory CNN is available for local reviewer-selected cycles. Held-out macro F1 was 0.2488. All 2,755 eligible cycles scored below the fixed 0.60 threshold. The synthetic HTTPS rehearsal scored 0.3029 and abstained. The strict official importer still rejects the source-name discrepancy. Physical sensor performance remains NOT TESTED. [Current project status](PROJECT_STATUS.md)
 
 ## December 8, 2026 release snapshot
