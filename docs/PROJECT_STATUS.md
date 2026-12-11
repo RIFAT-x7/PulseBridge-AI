@@ -27,4 +27,6 @@ The service loads the private schema-1 model manifest and checksum-matched NumPy
 
 ## Next milestone
 
+Private bench HTTPS now uses the reserved Ethernet endpoint `https://192.168.0.107:8443`. Certificate and provisioning checks are COMPLETE in software. The ESP32-to-PC handshake remains NOT TESTED on hardware.
+
 Connect the actual ESP32-S3 N16R8 and INMP441. Verify the board pin map, flash the hardware target, run quiet and tone USB tests, and record one 20-second fixture WAV to microSD. Complete an authenticated upload on private Wi-Fi and confirm that an assigned reviewer can play the recording and save a marked-cycle result. [Bench steps](HARDWARE_BRINGUP.md)

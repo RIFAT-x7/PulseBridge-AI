@@ -1,12 +1,13 @@
 """Start the private contest bench or provision its synthetic patient's card config."""
 import argparse
 from getpass import getpass
-from ipaddress import IPv4Address, IPv4Network
 import json
 import os
 import ssl
 import subprocess
 import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import httpx
 import uvicorn
@@ -14,12 +15,12 @@ import uvicorn
 from backend.store import ROOT, Store
 
 BENCH = ROOT / ".runtime" / "contest-bench"
-HOST = "pulsebench.home.arpa"
+HOST = "192.168.0.107"
 ORIGIN = f"https://{HOST}:8443"
 
 
-def prepare(root, hostname):
-    """Seed once and issue a seven-day server certificate for the bench hostname."""
+def prepare(root):
+    """Keep existing accounts and keys. Verify the replacement before installing it."""
     def openssl(*args):
         subprocess.run(["openssl", *args], cwd=root, check=True)
 
@@ -30,14 +31,25 @@ def prepare(root, hostname):
                 "-keyout", "ca.key", "-out", "ca.pem", "-subj", "/CN=PulseBridge bench CA",
                 "-addext", "basicConstraints=critical,CA:TRUE",
                 "-addext", "keyUsage=critical,keyCertSign,cRLSign")
-        openssl("req", "-new", "-newkey", "rsa:2048", "-nodes", "-keyout", "server.key",
-                "-out", "server.csr", "-subj", f"/CN={hostname}")
-        (root / "leaf.ext").write_text(
-            f"subjectAltName=DNS:{hostname}\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n",
+        openssl("genrsa", "-out", "server.key", "2048")
+    verify = ["openssl", "verify", "-purpose", "sslserver", "-CAfile", "ca.pem", "-verify_ip", HOST]
+    if (root / "server.pem").exists():
+        if subprocess.run([*verify, "server.pem"], cwd=root, capture_output=True).returncode == 0:
+            openssl("verify", "-purpose", "sslserver", "-CAfile", "ca.pem", "-verify_hostname", HOST, "server.pem")
+            return
+    with TemporaryDirectory(dir=root) as folder:
+        tmp = Path(folder).resolve()
+        openssl("req", "-new", "-key", "server.key", "-out", tmp / "server.csr", "-subj", f"/CN={HOST}")
+        (tmp / "leaf.ext").write_text(
+            f"subjectAltName=IP:{HOST},DNS:{HOST}\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n",
             encoding="ascii")
-        openssl("x509", "-req", "-in", "server.csr", "-CA", "ca.pem", "-CAkey", "ca.key",
-                "-CAcreateserial", "-days", "7", "-sha256", "-extfile", "leaf.ext", "-out", "server.pem")
-    openssl("verify", "-purpose", "sslserver", "-CAfile", "ca.pem", "-verify_hostname", hostname, "server.pem")
+        leaf = tmp / "server.pem"
+        openssl("x509", "-req", "-in", tmp / "server.csr", "-CA", "ca.pem", "-CAkey", "ca.key",
+                "-set_serial", str(int.from_bytes(os.urandom(16), "big") or 1),
+                "-days", "7", "-sha256", "-extfile", tmp / "leaf.ext", "-out", leaf)
+        subprocess.run([*verify, leaf], cwd=root, check=True)
+        openssl("verify", "-purpose", "sslserver", "-CAfile", "ca.pem", "-verify_hostname", HOST, leaf)
+        os.replace(leaf, root / "server.pem")
 
 
 def provision(root, origin, ssid, password, ntp):
@@ -64,20 +76,33 @@ def provision(root, origin, ssid, password, ntp):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
-    actions.add_parser("serve").add_argument("address", type=IPv4Address, help="PC's private lab IPv4")
+    actions.add_parser("serve").add_argument("address", nargs="?", choices=[HOST], default=HOST)
     actions.add_parser("provision")
     args = parser.parse_args()
     if args.action == "serve":
-        if not any(args.address in IPv4Network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")):
-            parser.error("Choose the PC's address on the private lab network.")
-        prepare(BENCH, HOST)
+        prepare(BENCH)
         os.environ.update(PULSE_DATA=str(BENCH), PULSE_ORIGIN=ORIGIN, PULSE_PROFILE="release", PULSE_DEMO="0")
         uvicorn.run("backend.main:application", factory=True, host=str(args.address), port=8443,
                     ssl_keyfile=str(BENCH / "server.key"), ssl_certfile=str(BENCH / "server.pem"),
                     access_log=False)
     else:
         if (BENCH / "device.json").exists():
-            parser.exit(1, "Reuse the existing private device.json.\n")
+            cfg = json.loads((BENCH / "device.json").read_text())
+            if cfg["ca_pem"] != (BENCH / "ca.pem").read_text():
+                parser.error("Existing device configuration trusts a different CA. Review before migration.")
+            if cfg["url"] == ORIGIN:
+                parser.exit(0, "Reuse .runtime/contest-bench/device.json.\n")
+            cfg["url"] = ORIGIN
+            folder = BENCH / "ip-card"
+            folder.mkdir(exist_ok=True)
+            migrated = folder / "device.json"
+            if migrated.exists():
+                if json.loads(migrated.read_text()) == cfg:
+                    parser.exit(0, "Reuse .runtime/contest-bench/ip-card/device.json.\n")
+                parser.error("A different migrated config exists. Review the two configs privately.")
+            with migrated.open("x", encoding="utf8") as out:
+                json.dump(cfg, out)
+            parser.exit(0, "Use .runtime/contest-bench/ip-card/device.json for the existing registration.\n")
         if not sys.stdin.isatty():
             parser.error("Run provisioning in an interactive terminal for hidden credential entry.")
         ssid = getpass("Lab SSID: ")

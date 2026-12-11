@@ -12,6 +12,24 @@ bool configured = false;
 bool simulationOnly = false;
 uint32_t connectDeadline = 0;
 unsigned connectFailures = 0;
+// HTTPClient calls this overload before sending any headers. The pinned TLS
+// stack checks the textual name; additionally require the RFC 5280 IP entry.
+class BenchClient final : public WiFiClientSecure {
+public:
+    int connect(const char *host, uint16_t port, int32_t timeout) override {
+        if (!WiFiClientSecure::connect(host, port, timeout)) return 0;
+        IPAddress ip;
+        if (!ip.fromString(host)) return 1;
+        const auto *leaf = getPeerCertificate();
+        for (auto *san = leaf ? &leaf->subject_alt_names : nullptr; san; san = san->next) {
+            const auto &b = san->buf;
+            if (b.tag == (MBEDTLS_ASN1_CONTEXT_SPECIFIC | MBEDTLS_X509_SAN_IP_ADDRESS) &&
+                b.len == 4 && b.p && !memcmp(b.p, &ip[0], 4)) return 1;
+        }
+        stop();
+        return 0;
+    }
+};
 bool startHttp(WiFiClientSecure &socket, HTTPClient &http, const String &suffix) {
     if (!connectedAndTimed()) return false;
     socket.setCACert(ca.c_str());
@@ -33,7 +51,7 @@ bool readReply(HTTPClient &http, JsonDocument &message) {
 class HttpsTransport final : public Transport {
 public:
     bool assignment(Assignment &a) override {
-        WiFiClientSecure client; HTTPClient http;
+        BenchClient client; HTTPClient http;
         if (!startHttp(client, http, "/api/v1/device/assignment")) return false;
         int status = http.GET(); JsonDocument reply;
         bool ok = status == 200 && readReply(http, reply);
@@ -48,7 +66,7 @@ public:
         a = value; return true;
     }
     UploadResult transmit(const Recording &r, File &f) override {
-        WiFiClientSecure client; HTTPClient http;
+        BenchClient client; HTTPClient http;
         String resource = "/api/v1/exams/" + r.exam + "/recordings/" + r.id;
         if (r.infrared) resource += "/infrared";
         if (!startHttp(client, http, resource)) return UploadResult::retry;

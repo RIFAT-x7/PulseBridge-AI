@@ -38,26 +38,26 @@ pins {"board_verified":true,"button":7,"led":8,"sd_cs":10,"sd_mosi":11,"sd_clk":
 
 ## Private Wi-Fi bench
 
-Use a lab-owned 2.4 GHz AP with client-to-PC access, a stable private PC address, working DNS and reachable NTP. Set a local DNS record for `pulsebench.home.arpa` pointing to the PC. Restrict inbound TCP 8443 to the test network on the Private firewall profile. Leave router port forwarding off. The normal demonstration runs on loopback. The following is a separate, synthetic-only bench store.
+Connect the ESP32 to the dedicated 2.4 GHz WPA2-AES network `PulseBridge_2G`. The wired PC has a DHCP reservation at `192.168.0.107` on the Archer AX12 (gateway `192.168.0.1`). Allow client-to-PC traffic on the private lab subnet and provide reachable NTP. Keep WAN port forwarding off.
 
-1. In repository-root PowerShell, start the bench on the PC's private lab IPv4 address. The first run uses the installed OpenSSL CLI to create a 14-day CA, a seven-day server certificate and an explicitly seeded synthetic patient and reviewer under `.runtime/contest-bench`. Later starts reuse those files and verify the server hostname and certificate validity. If a certificate expires, preserve the old bench in ignored storage before starting a fresh bench and provisioning its new card config.
+1. From repository-root PowerShell, start the service on the reserved Ethernet address. First use seeds the isolated synthetic accounts and generates the bench CA. Existing stores retain their accounts, device registrations, CA and keys. A DNS-only leaf is replaced only after the new leaf passes OpenSSL IP verification. An expired CA requires owner-managed renewal.
 
 ```powershell
-$ip = Read-Host 'PC IPv4 on the private lab network'
-& .\.venv\Scripts\python.exe -m scripts.contest_bench serve $ip
+& .\.venv\Scripts\python.exe -m scripts.contest_bench serve
 ```
 
-2. Keep the server terminal open. In a dedicated browser profile with its own certificate store, trust the bench's `ca.pem` for this session. Open [the bench](https://pulsebench.home.arpa:8443), sign in with the synthetic patient credentials from `.runtime/contest-bench/demo-accounts.json`, and confirm research consent. Keep the two private keys on the PC.
+2. Keep the server terminal open. In a dedicated browser profile with its own certificate store, trust the bench's `ca.pem` for this session. Open [the bench](https://192.168.0.107:8443), sign in with the synthetic patient credentials from `.runtime/contest-bench/demo-accounts.json`, and confirm research consent. Keep the two private keys on the PC.
 
-3. Open a second PowerShell at the repository root. The provisioning command prompts privately for Wi-Fi credentials, logs in as the seeded patient over verified HTTPS and registers the device. If `device.json` already exists, reuse it. After an interrupted registration, check the patient device list and revoke any registration whose token was lost. Confirm the FAT card's drive letter before copying. The copy refuses an existing destination. Eject the card and insert it with the board powered off.
+3. Open a second PowerShell at the repository root. The provisioning command prompts privately for Wi-Fi credentials, logs in as the seeded patient over verified HTTPS and registers the device. For an existing registration, the helper preserves the original config and writes the updated URL into a separate `ip-card/device.json` using the same credentials. Use the config path printed by provisioning; check that the saved SSID matches the dedicated network before copying. After an interrupted registration, check the patient device list and revoke any registration whose token was lost. Confirm the FAT card's drive letter before copying. The copy refuses an existing destination. Eject the card and insert it with the board powered off.
 
 ```powershell
 & .\.venv\Scripts\python.exe -m scripts.contest_bench provision
+$config = Read-Host 'Private config path printed by provisioning'
 $card = Read-Host 'Verified FAT card root (for example E:\)'
-[IO.File]::Copy((Resolve-Path .runtime/contest-bench/device.json).Path, (Join-Path $card 'device.json'), $false)
+[IO.File]::Copy((Resolve-Path -LiteralPath $config).Path, (Join-Path $card 'device.json'), $false)
 ```
 
 4. In the patient UI create a **20-second lung examination** for **Contest INMP441**. With the device online, wait for recent device contact and at least one five-second assignment poll. Apply the fixture sound and press RECORD once. Observe capturing, queued and send/ACK over serial. The firmware writes the original mono PCM16 WAV to SD and computes SHA-256. It fetches `GET /api/v1/device/assignment` and uploads to `PUT /api/v1/exams/{exam}/recordings/{recording}` using the device bearer token and `X-Content-SHA256`. The WAV is retained as `.done` only after a matching accepted status, UUID and digest. With optional pulse pins disabled an optical-unavailable log can occur during audio-only capture.
 5. Sign in as the assigned reviewer. Verify source **Hardware device**, playback, timing and quality. A 20-second WAV should contain 320,000 frames and 640,044 bytes with this writer. Use a bench stimulus with an identifiable complete breath for cycle selection. Record the displayed score, label or abstention and model ID. Save serial evidence and the local WAV/ACK in ignored storage. Repeat after powering from the bank. Leave clinical and human-subject use outside this bench test.
 
-If Wi-Fi fails, check DNS, NTP, SSID, certificate chain/hostname, port/firewall and the registered token. If capture already completed, preserve the card and stable recording ID for retry. USB mic-test alone does not verify WAV storage or transfer. End the private server with Ctrl+C.
+If Wi-Fi fails, check the reserved IP, NTP, SSID, certificate chain/IP SAN, port/firewall and the registered token. If capture already completed, preserve the card and stable recording ID for retry. USB mic-test alone does not verify WAV storage or transfer. End the private server with Ctrl+C.

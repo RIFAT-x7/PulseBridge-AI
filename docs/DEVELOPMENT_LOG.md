@@ -11,4 +11,6 @@
 |GitHub continuity|Repository setup|Sanitized source handoff, scoped ignore rules and a private synchronization workflow.|
 |Physical bench readiness, December 11, 2026|From `d9ccb89`|COMPLETE in software. Enforced a Boolean pin-verification flag, rebuilt the hardware target, passed 39 native checks and six focused service regressions. Verified the private provisioning helper, SHA-256 replay and reviewer-cycle abstention over loopback HTTPS. Physical bring-up remains NOT TESTED. [Evidence](../firmware/VERIFICATION.md#december-11-contest-bench-readiness)|
 
+The reserved-IP bench update passed a host HTTPS handshake for 192.168.0.107 and rejected a different IP. Disposable-store checks covered new provisioning, DNS-only leaf replacement, retained keys and database, and migration of a device configuration into a separate file. All 39 native firmware checks passed and the hardware target linked. The pinned TLS stack checks the textual SAN, and the updated firmware additionally matches the leaf's four IP SAN bytes before sending credentials.
+
 The next checkpoint is the first physical microphone capture, microSD recording and private Wi-Fi transfer into the reviewer workflow. [Current status](PROJECT_STATUS.md) · [Hardware bring-up](HARDWARE_BRINGUP.md)
