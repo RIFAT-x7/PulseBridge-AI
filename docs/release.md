@@ -1,4 +1,10 @@
-# Local software release report · updated December 8, 2026
+# Local software release report
+
+## December 11, 2026
+
+The contest-derived respiratory CNN is available for local reviewer-selected cycles. Held-out macro F1 was 0.2488. All 2,755 eligible cycles scored below the fixed 0.60 threshold. The synthetic HTTPS rehearsal scored 0.3029 and abstained. The strict official importer still rejects the source-name discrepancy. Physical sensor performance remains NOT TESTED. [Current project status](PROJECT_STATUS.md)
+
+## December 8, 2026 release snapshot
 **Version 0.1.0, development release.** The hardware-free patient-to-reviewer workflow is operational on Windows. Overall V1.0 acceptance is **PARTIAL**. No project files were published. The project target dates remain December 20 for the candidate and December 31 for delivery.
 
 |Deliverable|Status|Evidence or remaining work|

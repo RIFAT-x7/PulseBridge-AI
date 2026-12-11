@@ -60,6 +60,9 @@ def start(root,port):
         print(f"Already running at http://127.0.0.1:{entry['port']}")
         return
     with socket.socket() as check:
+        # Match the POSIX server's reuse policy for connections in TIME_WAIT.
+        if os.name == "posix":
+            check.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         check.bind(("127.0.0.1",port))
     instance = str(uuid.uuid4())
     root.mkdir(parents=True,exist_ok=True)

@@ -1,5 +1,11 @@
 # Verification record
 
+## December 11, 2026 — software maintenance
+
+Provisioning checks SSID length in UTF-8 bytes before registration. The POSIX loopback startup probe now permits reuse of a port with closed connections in TIME_WAIT. The original restart, lost-ACK, retry and snapshot test remains in the suite.
+
+The recorded synthetic HTTPS rehearsal used the contest-derived respiratory model and produced a 0.3029 abstention. Its held-out macro F1 was 0.2488 and all 2,755 eligible cycles scored below 0.60. The strict official importer's source-name discrepancy remains unresolved. The native checks, hardware build and host transport checks are software evidence. Physical capture and ESP32 wireless transfer remain NOT TESTED. [Firmware evidence](../firmware/VERIFICATION.md)
+
 ## December 8, 2026 — local human-testing rehearsal
 
 December 8 resumed on local `main` at `b373fe0` with two untracked acceptance documents, unstaged service tests and an ignored rehearsal helper. The release security and device CLI regressions are in `a2a0ce3`, the shutdown fix in `6e75dce`, the human test package in `94ac873` and the organizer split cross-check in `aa24be4`.

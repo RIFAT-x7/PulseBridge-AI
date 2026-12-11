@@ -14,3 +14,5 @@
 The reserved-IP bench update passed a host HTTPS handshake for 192.168.0.107 and rejected a different IP. Disposable-store checks covered new provisioning, DNS-only leaf replacement, retained keys and database, and migration of a device configuration into a separate file. All 39 native firmware checks passed and the hardware target linked. The pinned TLS stack checks the textual SAN, and the updated firmware additionally matches the leaf's four IP SAN bytes before sending credentials.
 
 The next checkpoint is the first physical microphone capture, microSD recording and private Wi-Fi transfer into the reviewer workflow. [Current status](PROJECT_STATUS.md) · [Hardware bring-up](HARDWARE_BRINGUP.md)
+
+December 11 software maintenance corrected the private bench SSID while retaining the existing registration, added pre-registration SSID byte-length checks and aligned the POSIX loopback port probe with the server's restart behavior. [Software verification](verification.md)

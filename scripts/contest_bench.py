@@ -52,7 +52,13 @@ def prepare(root):
         os.replace(leaf, root / "server.pem")
 
 
+def validate_ssid(ssid):
+    if not 1 <= len(ssid.encode("utf-8")) <= 32:
+        raise ValueError("SSID must contain 1 to 32 UTF-8 bytes.")
+
+
 def provision(root, origin, ssid, password, ntp):
+    validate_ssid(ssid)
     dest = root / "device.json"
     accounts = json.loads((root / "demo-accounts.json").read_text())
     ca = root / "ca.pem"
@@ -106,6 +112,10 @@ def main():
         if not sys.stdin.isatty():
             parser.error("Run provisioning in an interactive terminal for hidden credential entry.")
         ssid = getpass("Lab SSID: ")
+        try:
+            validate_ssid(ssid)
+        except ValueError as exc:
+            parser.error(str(exc))
         password = getpass("Lab Wi-Fi password: ")
         ntp = input("Reachable NTP hostname or IP: ").strip()
         if not ssid or not password or not ntp:

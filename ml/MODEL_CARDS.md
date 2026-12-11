@@ -51,6 +51,8 @@ The confusion matrix in Absent, Unknown, Present order was `[[80, 27, 25], [7, 1
 
 ## Hult Prize respiratory cycle model
 
+**December 11, 2026 deployment check.** The installed contest-derived model scored a synthetic 3.5-second cycle at 0.3029 and abstained at 0.60. The held-out evaluation below covers the derived cohort. The strict official importer still stops at the disputed source name. Performance on physical PulseBridge microphone recordings remains NOT TESTED.
+
 **COMPLETE for local research inference, NOT TESTED on custom hardware.** The opt-in `python -m ml.contest_lung prepare` and `python -m ml.contest_lung train` commands use a distinct derived cohort under `.data/ml/contest-lung-v1`. The archive and organizer split remain pinned. The unmatched equipment names and the 13 overlapping train-side recordings are listed in the private exclusions receipt. Three short annotations are retained in that receipt. The strict importer continues to reject the unresolved official pair.
 
 |Partition|People|Recordings|Annotated / eligible cycles|
