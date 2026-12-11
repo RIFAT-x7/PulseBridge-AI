@@ -8,6 +8,7 @@ The Hult Prize software milestone spans `9b149f8` (respiratory training and repl
 |Backend|COMPLETE for the local demo|FastAPI enforces roles, consent and device assignment. SQLite persists examinations and results. Upload verifies WAV format and SHA-256. The virtual device supports a durable queue and retries.|
 |Respiratory ML|COMPLETE for local research inference|The CNN runs on a reviewer-selected cycle. An Edge replay verified that the genuine model score and low-score abstention persisted after reload.|
 |Firmware|COMPLETE for the hardware build|The ESP32-S3 N16R8 hardware target compiled with the USB `mic-test` command. 39 native firmware checks passed.|
+|Bench protocol rehearsal, December 11|COMPLETE in software|A release-profile loopback HTTPS client registered as hardware, uploaded and replayed one synthetic 20-second lung WAV. The assigned reviewer retrieved the original, waveform, spectrogram and saved cycle. The private CNN scored 0.3029 and abstained.|
 |Physical testing|NOT TESTED|The team still needs to measure I²S capture, verify microSD storage and complete the private Wi-Fi upload from the actual board.|
 
 ## Contest-derived ICBHI cohort

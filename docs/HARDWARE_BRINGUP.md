@@ -1,6 +1,6 @@
 # ESP32-S3 hardware bring-up
 
-The `hardware` PlatformIO target compiled for the N16R8 variant at `8cfa351`. Physical capture and wireless upload are **NOT TESTED**. Use an ESP32-S3 N16R8 development board, INMP441 breakout, 3.3 V-compatible SPI microSD breakout, FAT-formatted microSD card, USB data cable, normally open button and LED with a 330 Ω series resistor. Use an acoustic fixture and a synthetic examination.
+The December 11 hardware build and loopback HTTPS rehearsal are **COMPLETE**. Physical bring-up is **NOT TESTED**. The contest setup uses an ESP32-S3 N16R8, INMP441, 3.3 V-compatible SPI microSD breakout with a FAT card, record button, status LED with a 330 Ω resistor, and a 3D-printed acoustic chamber. Use USB data and power for initial bring-up, then a power bank for the fixture demonstration. MAX30102, analog microphones, external ADCs and custom PCBs are outside this sprint.
 
 ## Wiring and pin profile
 
@@ -42,6 +42,6 @@ Send `mic-test` with the fixture quiet, then repeat with a tone. Expect **16,000
 ## Private Wi-Fi and backend ingestion
 
 1. Bring up a private 2.4 GHz network with lab DNS, reachable NTP and an HTTPS origin trusted by the ESP32. Follow the private bench server and TLS steps in the detailed runbook. [Private Wi-Fi setup](../firmware/CONTEST_BENCH.md#private-wi-fi-bench)
-2. Confirm research consent with a synthetic patient account, then register a `hardware` device. On the FAT card, provision `device.json` with `url` set to the private HTTPS origin, `ca_pem` set to its trust anchor, `token` set to `<DEVICE_TOKEN>`, `ssid` set to `<LAB_SSID>`, `wifi_password` set to `<LAB_WIFI_PASSWORD>` and `ntp` set to `<PRIVATE_NTP_HOST>`. Store the card and its credentials privately.
+2. Confirm research consent with the seeded synthetic patient. Run `.\.venv\Scripts\python.exe -m scripts.contest_bench provision` and copy only the generated `device.json` to the FAT card root. The config contains the device token and private Wi-Fi credentials.
 3. Assign a 20-second lung examination to the registered device, wait for assignment polling and press RECORD once. Expect mono PCM16 at 16 kHz, **320,000 frames** and 640,044 bytes. The board calculates SHA-256 and keeps the queued recording on SD.
 4. Verify an authenticated `PUT /api/v1/exams/{exam}/recordings/{recording}` with `Content-Type: audio/wav`, the bearer token and `X-Content-SHA256`. The firmware expects an accepted response with the original UUID and digest. The assigned reviewer should be able to play the original audio and mark a complete respiratory cycle.

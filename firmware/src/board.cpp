@@ -13,7 +13,8 @@ const char *const keys[] = {"button","led","sd_cs","sd_mosi","sd_clk","sd_miso",
 int *const pins[] = {&recordButton,&statusLed,&sdCs,&sdMosi,&sdClk,&sdMiso,&audioBclk,&audioWs,&audioData,&pulseSda,&pulseScl};
 bool profile(const String &json, bool apply) {
     JsonDocument cfg;
-    if (deserializeJson(cfg, json) || !cfg["board_verified"].as<bool>()) return false;
+    if (deserializeJson(cfg, json) || !cfg["board_verified"].is<bool>() ||
+        !cfg["board_verified"].as<bool>()) return false;
     int values[11]{};
     uint64_t used = 0;
     for (int i = 0; i < 11; ++i) {

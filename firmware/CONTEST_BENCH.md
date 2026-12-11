@@ -40,60 +40,21 @@ pins {"board_verified":true,"button":7,"led":8,"sd_cs":10,"sd_mosi":11,"sd_clk":
 
 Use a lab-owned 2.4 GHz AP with client-to-PC access, a stable private PC address, working DNS and reachable NTP. Set a local DNS record for `pulsebench.home.arpa` pointing to the PC. Restrict inbound TCP 8443 to the test network on the Private firewall profile. Leave router port forwarding off. The normal demonstration runs on loopback. The following is a separate, synthetic-only bench store.
 
-1. From the repo root, create demo accounts offline and a short-lived bench CA and server certificate. Use an unused bench directory the first time. Keep both private keys on the PC. For later starts, reuse the same files.
+1. In repository-root PowerShell, start the bench on the PC's private lab IPv4 address. The first run uses the installed OpenSSL CLI to create a 14-day CA, a seven-day server certificate and an explicitly seeded synthetic patient and reviewer under `.runtime/contest-bench`. Later starts reuse those files and verify the server hostname and certificate validity. If a certificate expires, preserve the old bench in ignored storage before starting a fresh bench and provisioning its new card config.
 
 ```powershell
-$bench = Join-Path (Resolve-Path .runtime).Path 'contest-bench'
-if (Test-Path $bench) { throw 'For an existing bench, reuse its keys and skip first-time setup.' }
-& .\.venv\Scripts\python.exe -m scripts.manage seed --data $bench
-Push-Location $bench
-openssl req -x509 -newkey rsa:2048 -nodes -days 14 -keyout ca.key -out ca.pem -subj '/CN=PulseBridge bench CA' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign'
-openssl req -new -newkey rsa:2048 -nodes -keyout server.key -out server.csr -subj '/CN=pulsebench.home.arpa'
-@('subjectAltName=DNS:pulsebench.home.arpa','extendedKeyUsage=serverAuth','basicConstraints=CA:FALSE') | Set-Content -Encoding ascii leaf.ext
-openssl x509 -req -in server.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 7 -sha256 -extfile leaf.ext -out server.pem
-openssl verify -CAfile ca.pem -verify_hostname pulsebench.home.arpa server.pem
-Pop-Location
+$ip = Read-Host 'PC IPv4 on the private lab network'
+& .\.venv\Scripts\python.exe -m scripts.contest_bench serve $ip
 ```
 
-2. On each bench start, bind the service only to the PC's verified private adapter address. Trust the generated CA in the dedicated bench browser profile/OS user trust store for the test and remove that trust afterward. Sign in at the HTTPS origin using the generated patient account and confirm research consent. Leave the service terminal open.
+2. Keep the server terminal open. In a dedicated browser profile with its own certificate store, trust the bench's `ca.pem` for this session. Open [the bench](https://pulsebench.home.arpa:8443), sign in with the synthetic patient credentials from `.runtime/contest-bench/demo-accounts.json`, and confirm research consent. Keep the two private keys on the PC.
+
+3. Open a second PowerShell at the repository root. The provisioning command prompts privately for Wi-Fi credentials, logs in as the seeded patient over verified HTTPS and registers the device. If `device.json` already exists, reuse it. After an interrupted registration, check the patient device list and revoke any registration whose token was lost. Confirm the FAT card's drive letter before copying. The copy refuses an existing destination. Eject the card and insert it with the board powered off.
 
 ```powershell
-$bench = (Resolve-Path .runtime/contest-bench).Path
-$ip = Read-Host 'IPv4 address of the PC on the private lab network'
-$env:PULSE_DATA = $bench
-$env:PULSE_ORIGIN = 'https://pulsebench.home.arpa:8443'
-$env:PULSE_PROFILE = 'release'
-$env:PULSE_DEMO = '0'
-& .\.venv\Scripts\python.exe -m uvicorn backend.main:application --factory --host $ip --port 8443 --ssl-keyfile "$bench/server.key" --ssl-certfile "$bench/server.pem" --no-access-log
-```
-
-3. Open a second PowerShell in the repo root. Save the following Python block as `.runtime/provision_contest.py` and run `.\.venv\Scripts\python.exe .runtime/provision_contest.py`. It logs in as the consenting synthetic patient, registers a **hardware** source and writes its one-time token to a private card config. The API enforces consent on registration. Copy only `device.json` into the root of the FAT card. Insert it with power off and reboot.
-
-```python
-from getpass import getpass
-import json
-from pathlib import Path
-import ssl
-import httpx
-
-root = Path(".runtime/contest-bench")
-dest = root / "device.json"
-if dest.exists():
-    raise SystemExit("Reuse existing device.json for this device.")
-url = "https://pulsebench.home.arpa:8443"
-ssid = input("Lab SSID: ")
-password = getpass("Lab Wi-Fi password: ")
-ntp = input("Reachable NTP hostname or IP: ")
-ca = root / "ca.pem"
-with httpx.Client(base_url=url, verify=ssl.create_default_context(cafile=str(ca)), trust_env=False) as c:
-    patient = json.loads((root/"demo-accounts.json").read_text())["patient"]
-    c.post("/api/v1/auth/login", json=patient).raise_for_status()
-    device = c.post("/api/v1/devices", json={"name":"Contest INMP441", "source":"hardware"})
-    device.raise_for_status()
-    config = dict(url=url, ca_pem=ca.read_text(), token=device.json()["token"],
-                  ssid=ssid, wifi_password=password, ntp=ntp)
-    with dest.open("x", encoding="utf8") as out:
-        json.dump(config, out)
+& .\.venv\Scripts\python.exe -m scripts.contest_bench provision
+$card = Read-Host 'Verified FAT card root (for example E:\)'
+[IO.File]::Copy((Resolve-Path .runtime/contest-bench/device.json).Path, (Join-Path $card 'device.json'), $false)
 ```
 
 4. In the patient UI create a **20-second lung examination** for **Contest INMP441**. With the device online, wait for recent device contact and at least one five-second assignment poll. Apply the fixture sound and press RECORD once. Observe capturing, queued and send/ACK over serial. The firmware writes the original mono PCM16 WAV to SD and computes SHA-256. It fetches `GET /api/v1/device/assignment` and uploads to `PUT /api/v1/exams/{exam}/recordings/{recording}` using the device bearer token and `X-Content-SHA256`. The WAV is retained as `.done` only after a matching accepted status, UUID and digest. With optional pulse pins disabled an optical-unavailable log can occur during audio-only capture.
